@@ -1,6 +1,13 @@
 package app.kwallet
 
 import org.bouncycastle.crypto.ec.CustomNamedCurves
+import org.bouncycastle.pqc.crypto.mlkem.MLKEMExtractor
+import org.bouncycastle.pqc.crypto.mlkem.MLKEMGenerator
+import org.bouncycastle.pqc.crypto.mlkem.MLKEMKeyGenerationParameters
+import org.bouncycastle.pqc.crypto.mlkem.MLKEMKeyPairGenerator
+import org.bouncycastle.pqc.crypto.mlkem.MLKEMParameters
+import org.bouncycastle.pqc.crypto.mlkem.MLKEMPrivateKeyParameters
+import org.bouncycastle.pqc.crypto.mlkem.MLKEMPublicKeyParameters
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import java.math.BigInteger
@@ -78,6 +85,43 @@ object KwEngineCore {
         return "kwauth/rec/$kind/$idHex/${BigInteger(ver)}/${if (deleted) 1 else 0}".toByteArray(Charsets.UTF_8)
     }
     fun partAad(idHex: String, idx: Int): ByteArray { require(idOk(idHex) && idx >= 0) { "bad part" }; return "kwauth/chunk/$idHex/$idx".toByteArray(Charsets.UTF_8) }
+
+    /* ---------- v3.99.51: post-quantum slot wrap (hybrid RSA-OAEP + ML-KEM-768, FIPS 203) ----------
+       A slot key is HKDF(rsaKey | kemSecret, 'kweng/slot-v2/<slot>'): breaking it needs BOTH the Keystore RSA key and the
+       ML-KEM secret key (itself sealed by a Keystore AES key that opens only after the user's biometric / screen lock). */
+    val SLOT_V2_MAGIC = byteArrayOf(0x4B, 0x57, 0x32)   // "KW2"
+    class KemPair(val pk: ByteArray, val sk: ByteArray)
+    class Encaps(val ct: ByteArray, val ss: ByteArray)
+    fun kemKeyPair(): KemPair {
+        val g = MLKEMKeyPairGenerator(); g.init(MLKEMKeyGenerationParameters(rnd, MLKEMParameters.ml_kem_768))
+        val kp = g.generateKeyPair()
+        return KemPair((kp.public as MLKEMPublicKeyParameters).encoded, (kp.private as MLKEMPrivateKeyParameters).encoded)
+    }
+    fun kemEncaps(pk: ByteArray): Encaps {
+        val s = MLKEMGenerator(rnd).generateEncapsulated(MLKEMPublicKeyParameters(MLKEMParameters.ml_kem_768, pk))
+        return Encaps(s.encapsulation, s.secret)
+    }
+    fun kemDecaps(sk: ByteArray, ct: ByteArray): ByteArray = MLKEMExtractor(MLKEMPrivateKeyParameters(MLKEMParameters.ml_kem_768, sk)).extractSecret(ct)
+    fun slotKeyV2(rsaKey: ByteArray, kemSecret: ByteArray, slot: String): ByteArray {
+        val ikm = rsaKey + kemSecret
+        try { return hkdf(ikm, "kweng/slot-v2/$slot") } finally { ikm.fill(0) }
+    }
+    fun isSlotV2(b: ByteArray): Boolean = b.size > 3 && b[0] == SLOT_V2_MAGIC[0] && b[1] == SLOT_V2_MAGIC[1] && b[2] == SLOT_V2_MAGIC[2]
+    /** v2 slot file: "KW2" | u16 rsaLen | rsaWrapped | u16 kemLen | kemCt | AES-GCM(slotKey, keys JSON, AAD slot) */
+    fun packSlotV2(rsaWrapped: ByteArray, kemCt: ByteArray, body: ByteArray): ByteArray {
+        fun u16(n: Int) = byteArrayOf((n shr 8).toByte(), n.toByte())
+        return SLOT_V2_MAGIC + u16(rsaWrapped.size) + rsaWrapped + u16(kemCt.size) + kemCt + body
+    }
+    class SlotV2(val rsaWrapped: ByteArray, val kemCt: ByteArray, val bodyOff: Int)
+    fun unpackSlotV2(b: ByteArray): SlotV2 {
+        require(isSlotV2(b)) { "not v2" }
+        var p = 3
+        fun u16(): Int { require(p + 2 <= b.size) { "short" }; val n = ((b[p].toInt() and 255) shl 8) or (b[p + 1].toInt() and 255); p += 2; return n }
+        val rl = u16(); require(rl in 1..1024 && p + rl <= b.size) { "bad rsa" }; val r = b.copyOfRange(p, p + rl); p += rl
+        val kl = u16(); require(kl in 1..4096 && p + kl <= b.size) { "bad kem" }; val k = b.copyOfRange(p, p + kl); p += kl
+        require(b.size - p > 28) { "short body" }
+        return SlotV2(r, k, p)
+    }
 
     fun gcmSeal(key: ByteArray, pt: ByteArray, aad: ByteArray?): ByteArray {
         val iv = ByteArray(12).also { rnd.nextBytes(it) }
