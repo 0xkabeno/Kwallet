@@ -74,7 +74,8 @@ dependencies {
     implementation("androidx.camera:camera-view:1.3.4")
     implementation("com.google.zxing:core:3.5.3")
     // v3.99.50: TextAuth engine signatures (Ed25519 for the vault ICP identity, secp256k1 for BIP-340 Nostr), pure Java, offline
-    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
+    // v3.99.51: 1.80 for ML-KEM-768 (FIPS 203), the post-quantum half of the engine slot wrap
+    implementation("org.bouncycastle:bcprov-jdk18on:1.80")
     // v3.99.50: JVM unit tests of the engine (KwEngineCoreTest) and the capture / clipboard source rules
     testImplementation("junit:junit:4.13.2")
 }

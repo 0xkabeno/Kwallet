@@ -1,5 +1,13 @@
 # Changelog
 
+## Kwallet 3.99.51 / Hwallet 1.9.51
+
+- Post-quantum engine keys: each paired TextAuth address's keys are now wrapped by a hybrid of the Keystore RSA key and ML-KEM-768 (FIPS 203, BouncyCastle 1.80). Opening them needs both halves; the ML-KEM secret key is itself sealed by a Keystore AES key that opens only after your fingerprint, face or screen lock. A future quantum computer that breaks RSA alone can't open them.
+- Nothing to do and nothing lost: existing pairings open exactly as before and are re-wrapped in place at the next unlock, only after the new copy has been checked; if anything fails the old file stays. Pairing, records, sync and signing are unchanged.
+- CI: actions pinned to commit SHAs; release publishing moved to its own job, the only one with write access, and it never runs on pull requests.
+- CI: unit tests for ML-KEM-768 and the hybrid slot format (both halves required, slot-bound).
+- Hwallet: version bump only.
+
 ## Kwallet 3.99.50 / Hwallet 1.9.50
 
 - Kwallet is now TextAuth's crypto engine. TextAuth no longer receives any key: pairing stores the vault key, the vault ICP identity key and the Nostr key inside Kwallet, wrapped by an Android Keystore key (StrongBox when the phone has one) that opens only after your fingerprint, face or screen lock. TextAuth sends requests over its pinned link and gets results only: sealed / opened records, file parts, the outbox and cloud index, IC request signatures (request ids only), Nostr event signatures (TextAuth's sync kinds only) and seed passwords.

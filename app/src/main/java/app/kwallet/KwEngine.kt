@@ -18,6 +18,9 @@ import java.security.PrivateKey
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.OAEPParameterSpec
 import javax.crypto.spec.PSource
 
@@ -35,6 +38,11 @@ import javax.crypto.spec.PSource
  * keys can't be read without the user. Wrapping (at pairing) needs no auth, which is why the outer key is RSA.
  * A phone with no screen lock gets the same key without the auth requirement (and the unlock sheet asks for a tap).
  *
+ * v3.99.51 post-quantum: a slot file is now "KW2" | RSA-OAEP(Keystore) wrapped key | ML-KEM-768 ciphertext | AES-GCM body,
+ * and the body key is HKDF(RSA part | ML-KEM secret). The ML-KEM secret key lives in kem.sk, sealed by a Keystore AES key
+ * (same biometric / screen-lock rule as the RSA key), its public key in kem.pub, so pairing still needs no auth. An old
+ * v1 slot still opens and is re-wrapped as v2 right after it opened (atomic write; on any failure the v1 file stays).
+ *
  * Session: unlocking TextAuth opens a time-limited engine session through Kwallet's unlock sheet (KwEngineUnlockActivity):
  * the keys of every paired address sit in memory for SESSION_IDLE_MS after the last use, at most SESSION_MAX_MS, then are
  * zeroed. Routine sync (seal / sign) runs inside the session; bulk opens are rate-limited (KwEngineCore.Limits).
@@ -43,6 +51,7 @@ object KwEngine {
     const val PROTO = 3
     private const val TAG = "KwEngine"
     private const val ALIAS = "kw_engine_rsa_v1"
+    private const val AES_ALIAS = "kw_engine_aes_v2"
     private const val DIR = "kweng"
     const val SESSION_IDLE_MS = 15 * 60_000L
     const val SESSION_MAX_MS = 4 * 60 * 60_000L
@@ -88,18 +97,74 @@ object KwEngine {
 
     private fun dir(c: Context) = File(c.noBackupFilesDir, DIR).apply { mkdirs() }
     private fun file(c: Context, slot: String) = File(dir(c), "$slot.k")
+    private fun kemPubFile(c: Context) = File(dir(c), "kem.pub")
+    private fun kemSkFile(c: Context) = File(dir(c), "kem.sk")
+    private fun writeAtomic(f: File, b: ByteArray) { val tmp = File(f.path + ".tmp"); tmp.writeBytes(b); if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) throw java.io.IOException("rename") } }
+
+    /* ---------- v3.99.51: ML-KEM-768 key, its secret sealed by an auth-bound Keystore AES key ---------- */
+    private fun aesKey(c: Context, create: Boolean): SecretKey? {
+        val k = ks()
+        (k.getKey(AES_ALIAS, null) as? SecretKey)?.let { return it }
+        if (!create) return null
+        fun gen(sb: Boolean) {
+            val b = KeyGenParameterSpec.Builder(AES_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            if (secure(c)) {
+                b.setUserAuthenticationRequired(true)
+                if (Build.VERSION.SDK_INT >= 30) b.setUserAuthenticationParameters(30, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
+                else { @Suppress("DEPRECATION") b.setUserAuthenticationValidityDurationSeconds(30) }
+                if (Build.VERSION.SDK_INT >= 24) b.setInvalidatedByBiometricEnrollment(false)
+            }
+            if (sb && Build.VERSION.SDK_INT >= 28) b.setIsStrongBoxBacked(true)
+            KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply { init(b.build()) }.generateKey()
+        }
+        try { gen(strongBox) } catch (e: Exception) { try { k.deleteEntry(AES_ALIAS) } catch (_: Exception) {}; gen(false) }
+        return k.getKey(AES_ALIAS, null) as? SecretKey
+    }
+    /** ML-KEM public key for wrapping (no auth needed), or null before the first v2 unlock */
+    private fun kemPub(c: Context): ByteArray? = try { val f = kemPubFile(c); if (f.exists() && kemSkFile(c).exists()) f.readBytes().takeIf { it.size == 1184 } else null } catch (_: Exception) { null }
+    /** ML-KEM secret key: only inside the unlock window (right after the biometric / screen lock) */
+    private fun kemSk(c: Context): ByteArray? {
+        return try {
+            val f = kemSkFile(c); if (!f.exists()) return null
+            val b = f.readBytes(); val key = aesKey(c, false) ?: return null
+            val ci = Cipher.getInstance("AES/GCM/NoPadding"); ci.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, b, 0, 12))
+            ci.doFinal(b, 12, b.size - 12)
+        } catch (e: Exception) { Log.w(TAG, "kem key did not open: ${e.javaClass.simpleName}"); null }
+    }
+    /** first v2 unlock: make the ML-KEM pair; sk sealed by the Keystore AES key (inside the auth window). null on failure */
+    private fun kemCreate(c: Context): ByteArray? = try {
+        val kp = KwEngineCore.kemKeyPair()
+        val key = aesKey(c, true) ?: throw IllegalStateException("no aes key")
+        val ci = Cipher.getInstance("AES/GCM/NoPadding"); ci.init(Cipher.ENCRYPT_MODE, key)
+        val sealed = ci.iv + ci.doFinal(kp.sk)
+        writeAtomic(kemPubFile(c), kp.pk); writeAtomic(kemSkFile(c), sealed)   // sk last: kemPub() needs both
+        kp.sk
+    } catch (e: Exception) {
+        Log.w(TAG, "kem create failed: ${e.javaClass.simpleName}"); kemPubFile(c).delete(); kemSkFile(c).delete(); null
+    }
+    /** the slot file bytes: v2 when the ML-KEM key exists, else v1 (re-wrapped as v2 at the next unlock) */
+    private fun wrapSlot(c: Context, slot: String, m: ByteArray, i: ByteArray, n: ByteArray?, kpk: ByteArray?): ByteArray {
+        val dk = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        val js = JSONObject().put("m", KwEngineCore.hex(m)).put("i", KwEngineCore.hex(i)).apply { if (n != null) put("n", KwEngineCore.hex(n)) }.toString().toByteArray(Charsets.UTF_8)
+        try {
+            val rc = Cipher.getInstance("RSA/ECB/OAEPPadding"); rc.init(Cipher.ENCRYPT_MODE, pubKey(c), OAEP)
+            val wk = rc.doFinal(dk)
+            if (kpk == null) {
+                val body = KwEngineCore.gcmSeal(dk, js, slot.toByteArray(Charsets.UTF_8))
+                val out = ByteArray(2) + wk + body; out[0] = (wk.size shr 8).toByte(); out[1] = wk.size.toByte(); return out
+            }
+            val e = KwEngineCore.kemEncaps(kpk)
+            val sk = KwEngineCore.slotKeyV2(dk, e.ss, slot); e.ss.fill(0)
+            try { return KwEngineCore.packSlotV2(wk, e.ct, KwEngineCore.gcmSeal(sk, js, slot.toByteArray(Charsets.UTF_8))) } finally { sk.fill(0) }
+        } finally { dk.fill(0); js.fill(0) }
+    }
 
     /** pairing (SignActivity, right after Kwallet's own PIN / biometrics): store one address's keys and open them now */
     @Synchronized fun keep(c: Context, slot: String, m: ByteArray, i: ByteArray, n: ByteArray?): Boolean {
         if (!slotOk(slot) || m.size != 32 || i.size != 32 || (n != null && n.size != 32)) return false
         return try {
-            val dk = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
-            val js = JSONObject().put("m", KwEngineCore.hex(m)).put("i", KwEngineCore.hex(i)).apply { if (n != null) put("n", KwEngineCore.hex(n)) }.toString().toByteArray(Charsets.UTF_8)
-            val body = KwEngineCore.gcmSeal(dk, js, slot.toByteArray(Charsets.UTF_8)); js.fill(0)
-            val rc = Cipher.getInstance("RSA/ECB/OAEPPadding"); rc.init(Cipher.ENCRYPT_MODE, pubKey(c), OAEP)
-            val wk = rc.doFinal(dk); dk.fill(0)
-            val out = ByteArray(2) + wk + body; out[0] = (wk.size shr 8).toByte(); out[1] = wk.size.toByte()
-            val f = file(c, slot); val tmp = File(f.path + ".tmp"); tmp.writeBytes(out); if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+            writeAtomic(file(c, slot), wrapSlot(c, slot, m, i, n, kemPub(c)))
             open.remove(slot)?.zero()
             open[slot] = Keys(m.copyOf(), i.copyOf(), n?.copyOf())
             val now = System.currentTimeMillis(); if (openedAt == 0L) openedAt = now; usedAt = now
@@ -115,18 +180,56 @@ object KwEngine {
     @Synchronized fun unlockAll(c: Context): Int {
         val pk = try { ks().getKey(ALIAS, null) as? PrivateKey } catch (_: Exception) { null } ?: return 0
         var n = 0
+        var ksk: ByteArray? = null; var kskTried = false
+        val v1 = ArrayList<String>()
         for (s in slots(c)) {
             try {
-                val b = file(c, s).readBytes(); val wl = ((b[0].toInt() and 255) shl 8) or (b[1].toInt() and 255)
+                val b = file(c, s).readBytes()
                 val rc = Cipher.getInstance("RSA/ECB/OAEPPadding"); rc.init(Cipher.DECRYPT_MODE, pk, OAEP)
-                val dk = rc.doFinal(b, 2, wl)
-                val js = KwEngineCore.gcmOpen(dk, b, 2 + wl, s.toByteArray(Charsets.UTF_8)); dk.fill(0)
+                val js: ByteArray
+                if (KwEngineCore.isSlotV2(b)) {
+                    if (!kskTried) { ksk = kemSk(c); kskTried = true }
+                    val kk = ksk ?: throw IllegalStateException("no kem key")
+                    val p = KwEngineCore.unpackSlotV2(b)
+                    val dk = rc.doFinal(p.rsaWrapped); val ss = KwEngineCore.kemDecaps(kk, p.kemCt)
+                    val sk = KwEngineCore.slotKeyV2(dk, ss, s); dk.fill(0); ss.fill(0)
+                    js = KwEngineCore.gcmOpen(sk, b, p.bodyOff, s.toByteArray(Charsets.UTF_8)); sk.fill(0)
+                } else {
+                    val wl = ((b[0].toInt() and 255) shl 8) or (b[1].toInt() and 255)
+                    val dk = rc.doFinal(b, 2, wl)
+                    js = KwEngineCore.gcmOpen(dk, b, 2 + wl, s.toByteArray(Charsets.UTF_8)); dk.fill(0)
+                    v1 += s
+                }
                 val o = JSONObject(String(js, Charsets.UTF_8)); js.fill(0)
                 open.remove(s)?.zero()
                 open[s] = Keys(KwEngineCore.unhex(o.getString("m")), KwEngineCore.unhex(o.getString("i")), o.optString("n", "").let { if (it.length == 64) KwEngineCore.unhex(it) else null })
                 n++
             } catch (e: Exception) { Log.w(TAG, "slot $s did not open: ${e.javaClass.simpleName}") }
         }
+        /* v3.99.51: re-wrap every v1 slot that just opened as v2 (post-quantum). Still inside the auth window. A slot is only
+           replaced after its v2 bytes were written and re-opened in memory; anything failing leaves the v1 file as it was. */
+        if (v1.isNotEmpty()) {
+            if (!kskTried) { ksk = kemSk(c); kskTried = true }
+            /* a new ML-KEM key only when none was ever made: an existing one that failed to open is never replaced */
+            if (ksk == null && !kemSkFile(c).exists()) ksk = kemCreate(c)
+            val kpk = kemPub(c)
+            val kk = ksk
+            if (kpk != null && kk != null) for (s in v1) {
+                val k = open[s] ?: continue
+                try {
+                    val nb = wrapSlot(c, s, k.m, k.i, k.n, kpk)
+                    val p = KwEngineCore.unpackSlotV2(nb)
+                    val rc = Cipher.getInstance("RSA/ECB/OAEPPadding"); rc.init(Cipher.DECRYPT_MODE, pk, OAEP)
+                    val dk = rc.doFinal(p.rsaWrapped); val ss = KwEngineCore.kemDecaps(kk, p.kemCt)
+                    val sk = KwEngineCore.slotKeyV2(dk, ss, s); dk.fill(0); ss.fill(0)
+                    val js = KwEngineCore.gcmOpen(sk, nb, p.bodyOff, s.toByteArray(Charsets.UTF_8)); sk.fill(0)
+                    val o = JSONObject(String(js, Charsets.UTF_8)); js.fill(0)
+                    if (o.getString("m") != KwEngineCore.hex(k.m)) throw IllegalStateException("verify")
+                    writeAtomic(file(c, s), nb)
+                } catch (e: Exception) { Log.w(TAG, "slot $s stays v1: ${e.javaClass.simpleName}") }
+            }
+        }
+        ksk?.fill(0)
         if (n > 0) { val now = System.currentTimeMillis(); openedAt = now; usedAt = now; limits.reset() }
         return n
     }
@@ -140,7 +243,7 @@ object KwEngine {
     /** a seed removed / Kwallet erased: its keys go too (all of them on an erase) */
     @Synchronized fun forget(c: Context, sids: Collection<String>?) {
         for (s in slots(c)) if (sids == null || sids.any { s.startsWith("$it.") }) { file(c, s).delete(); open.remove(s)?.zero(); clearMig(c, s) }
-        if (sids == null) { lock(); try { ks().deleteEntry(ALIAS) } catch (_: Exception) {} }
+        if (sids == null) { lock(); kemPubFile(c).delete(); kemSkFile(c).delete(); try { ks().deleteEntry(ALIAS) } catch (_: Exception) {}; try { ks().deleteEntry(AES_ALIAS) } catch (_: Exception) {} }
     }
 
     /* anti-downgrade: the version up to which unbound (v1) records are still accepted, per address, set by TextAuth when its

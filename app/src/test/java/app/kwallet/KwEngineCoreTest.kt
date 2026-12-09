@@ -130,4 +130,40 @@ class KwEngineCoreTest {
         assertFalse(KwClipRule.isMine("Notes", "secret", "Kwallet", "secret"))
         assertFalse(KwClipRule.isMine(null, null, "Kwallet", "secret"))
     }
+
+    /* ---------- v3.99.51: post-quantum slot wrap ---------- */
+    @Test fun mlKem768RoundTripAndSizes() {
+        val kp = KwEngineCore.kemKeyPair()
+        assertEquals(1184, kp.pk.size)
+        val e = KwEngineCore.kemEncaps(kp.pk)
+        assertEquals(1088, e.ct.size); assertEquals(32, e.ss.size)
+        assertArrayEquals(e.ss, KwEngineCore.kemDecaps(kp.sk, e.ct))
+        val other = KwEngineCore.kemKeyPair()
+        assertFalse(e.ss.contentEquals(KwEngineCore.kemDecaps(other.sk, e.ct)))   // implicit rejection: wrong key, other secret
+    }
+
+    @Test fun slotV2PacksOpensAndNeedsBothHalves() {
+        val slot = "abc123.0"
+        val rsaKey = ByteArray(32) { 3 }; val wrapped = ByteArray(256) { 5 }
+        val kp = KwEngineCore.kemKeyPair(); val e = KwEngineCore.kemEncaps(kp.pk)
+        val js = "{\"m\":\"00\"}".toByteArray()
+        val key = KwEngineCore.slotKeyV2(rsaKey, e.ss, slot)
+        val file = KwEngineCore.packSlotV2(wrapped, e.ct, KwEngineCore.gcmSeal(key, js, slot.toByteArray()))
+        assertTrue(KwEngineCore.isSlotV2(file))
+        val p = KwEngineCore.unpackSlotV2(file)
+        assertArrayEquals(wrapped, p.rsaWrapped); assertArrayEquals(e.ct, p.kemCt)
+        val k2 = KwEngineCore.slotKeyV2(rsaKey, KwEngineCore.kemDecaps(kp.sk, p.kemCt), slot)
+        assertArrayEquals(js, KwEngineCore.gcmOpen(k2, file, p.bodyOff, slot.toByteArray()))
+        fun refused(k: ByteArray, s: String) { try { KwEngineCore.gcmOpen(k, file, p.bodyOff, s.toByteArray()); fail("opened") } catch (_: Exception) {} }
+        refused(KwEngineCore.slotKeyV2(ByteArray(32) { 4 }, e.ss, slot), slot)          // RSA half alone is not enough
+        refused(KwEngineCore.slotKeyV2(rsaKey, ByteArray(32), slot), slot)              // ML-KEM half alone is not enough
+        refused(k2, "abc123.1")                                                         // other slot name
+    }
+
+    @Test fun v1SlotFileIsNeverMistakenForV2() {
+        // a v1 file starts with the RSA-2048 wrapped length 0x0100; v2 starts with "KW2"
+        assertFalse(KwEngineCore.isSlotV2(byteArrayOf(0x01, 0x00) + ByteArray(300)))
+        assertFalse(KwEngineCore.isSlotV2(byteArrayOf(0x02, 0x00) + ByteArray(600)))
+    }
 }
+
