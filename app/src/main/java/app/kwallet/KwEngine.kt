@@ -124,13 +124,14 @@ object KwEngine {
     /** ML-KEM public key for wrapping (no auth needed), or null before the first v2 unlock */
     private fun kemPub(c: Context): ByteArray? = try { val f = kemPubFile(c); if (f.exists() && kemSkFile(c).exists()) f.readBytes().takeIf { it.size == 1184 } else null } catch (_: Exception) { null }
     /** ML-KEM secret key: only inside the unlock window (right after the biometric / screen lock) */
-    private fun kemSk(c: Context): ByteArray? = try {
-        val f = kemSkFile(c); if (!f.exists()) null else {
+    private fun kemSk(c: Context): ByteArray? {
+        return try {
+            val f = kemSkFile(c); if (!f.exists()) return null
             val b = f.readBytes(); val key = aesKey(c, false) ?: return null
             val ci = Cipher.getInstance("AES/GCM/NoPadding"); ci.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, b, 0, 12))
             ci.doFinal(b, 12, b.size - 12)
-        }
-    } catch (e: Exception) { Log.w(TAG, "kem key did not open: ${e.javaClass.simpleName}"); null }
+        } catch (e: Exception) { Log.w(TAG, "kem key did not open: ${e.javaClass.simpleName}"); null }
+    }
     /** first v2 unlock: make the ML-KEM pair; sk sealed by the Keystore AES key (inside the auth window). null on failure */
     private fun kemCreate(c: Context): ByteArray? = try {
         val kp = KwEngineCore.kemKeyPair()
