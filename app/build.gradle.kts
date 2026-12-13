@@ -67,6 +67,8 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.biometric:biometric:1.1.0")
+    // v3.99.52: 0-byte passkeys (beta), Kwallet's own Credential Manager provider (API 34+). Pure on-device, no network
+    implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.fragment:fragment-ktx:1.8.3")
     // v3.99.14: QR air-gap scanner (CameraX + ZXing core, bundled, pure on-device; no Play services, no network)
     implementation("androidx.camera:camera-camera2:1.3.4")

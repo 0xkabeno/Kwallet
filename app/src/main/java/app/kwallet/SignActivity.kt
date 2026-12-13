@@ -30,12 +30,12 @@ import org.json.JSONObject
  * (KwWarm) and this activity adopts it, so the sheet only has to draw.
  * v3.98.16: no timeouts. A live Binder link to Hwallet carries every state; either side notices the other's death.
  */
-class SignActivity : KwActivity() {
+open class SignActivity : KwActivity() {
     private var req = ""
     private var reqId = ""
     /** TextAuth: the caller package this activity verified in callerOk() (app.hwallet, app.textauth, or Kwallet itself for the
      *  QR air-gap). The sign page reads it through KwSign.caller(); a request can never set it. */
-    @Volatile private var callerPkg = ""
+    @Volatile internal var callerPkg = ""
     /** v3.98.8 (push 13, R9a / R11a): Hwallet's handoff files (content:// with a one-shot grant); null = an older Hwallet */
     private var resUri: android.net.Uri? = null
     private var rid = ""
@@ -128,7 +128,7 @@ class SignActivity : KwActivity() {
         return if (dark) 0xFF0E1117.toInt() else 0xFFF8F9FA.toInt()
     }
 
-    private fun callerOk(): Boolean {
+    protected open fun callerOk(): Boolean {
         val caller = callingActivity?.packageName ?: return false
         /* v3.99.14: QR air-gap. Kwallet's own main screen hands over a request it scanned from Hwallet on another phone
            (startActivityForResult with air=true). callingActivity is set by the system, so no other app can pass as Kwallet. */
@@ -180,8 +180,11 @@ class SignActivity : KwActivity() {
         /* v3.99.43: plus ICP payments (action sign, chain icp: Send / Top up storage) */
         if (ok && callerPkg == TEXTAUTH && (rq == null || !((rq.optString("action") == "dapp" && rq.optString("method") in TEXTAUTH_METHODS) ||
                 (rq.optString("action") == "sign" && rq.optString("chain") == "icp")))) { ok = false; callerChecked = false; req = "" }
+        /* v3.99.52 (0-byte passkeys, beta): Kwallet's own passkey provider builds its pk_passkey request itself */
+        if (ok && callerPkg == KCM && (rq == null || rq.optString("action") != "dapp" || rq.optString("method") != "pk_passkey")) { ok = false; callerChecked = false; req = "" }
         if (!ok) callerPkg = ""
         setResult(RESULT_CANCELED, Intent().putExtra("res", if (ok) "{\"status\":\"rejected\"}" else "{\"status\":\"refused\",\"error\":\"Kwallet did not accept this request. Update Kwallet and TextAuth, then try again.\"}"))
+        if (!ok) refused()
         super.onCreate(null)
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         if (!ok) { replied = true; finish(); return }
@@ -230,9 +233,13 @@ class SignActivity : KwActivity() {
         try { wv?.setBackgroundColor(android.graphics.Color.TRANSPARENT); (wv?.parent as? android.view.View)?.setBackgroundColor(android.graphics.Color.TRANSPARENT) } catch (_: Throwable) {}
     }
     internal fun replyFromPage(json: String) = reply(json)
+    /** v3.99.52: a subclass that answers someone other than a startActivityForResult caller (Credential Manager) */
+    protected open fun refused() {}
+    /** v3.99.52: true when the subclass set its own result for the page's answer */
+    protected open fun deliver(json: String): Boolean = false
 
     /** v3.98.8: the request from Hwallet's file when it sent one (no size cap), else the Intent extra as before */
-    private fun readReq(): String {
+    protected open fun readReq(): String {
         rid = (intent.getStringExtra("rid") ?: "").take(64)
         val ru = intent.getStringExtra("resUri"); val qu = intent.getStringExtra("reqUri")
         val hx = if (callerPkg == TEXTAUTH) "content://app.textauth.kwx/" else "content://app.hwallet.kwx/"
@@ -260,6 +267,7 @@ class SignActivity : KwActivity() {
                 if (taMethod == "pk_pair" && st == "ok") KwTaLinkService.emit("pair")
             }
         } catch (_: Exception) { linkSend("error", "unreadable answer") }
+        if (deliver(json)) { finish(); return }
         /* v3.98.8 (R11a): a large answer (signed Monero set) goes back through Hwallet's answer file; a small one in the extra */
         var out = Intent().putExtra("res", "{\"status\":\"error\",\"error\":\"Kwallet could not hand the answer back. Try again\"}")
         val ru = resUri
@@ -296,6 +304,8 @@ class SignActivity : KwActivity() {
         const val TEXTAUTH = "app.textauth"
         const val TEXTAUTH_CERT = "44D6BB326CD174943D0B8297F8551F5DA79EDA6E6AB539FA7B72EB6179F74C9A"
         val TEXTAUTH_METHODS = setOf("pk_passkey", "pk_pair")
+        /** v3.99.52: the caller name the sign page sees for Kwallet's own passkey provider (KwCredActivity); never a package */
+        const val KCM = "app.kwallet.passkeys"
         private fun hexBytes(h: String): ByteArray = ByteArray(h.length / 2) { i -> h.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
         /** app.textauth is installed and signed by exactly the pinned certificate (API 28+: the platform check, which follows
          *  key rotation; older phones: the single signature's SHA-256, and a multi-signer APK is refused) */

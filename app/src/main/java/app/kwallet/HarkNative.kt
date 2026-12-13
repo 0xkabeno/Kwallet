@@ -61,6 +61,32 @@ class HarkNative(
         true
     } catch (_: Exception) { false }
 
+    /** v3.99.52 (0-byte passkeys, beta): "na" before Android 14, else "on" / "off" (the provider component's state) */
+    @JavascriptInterface
+    fun pkProvider(): String = if (Build.VERSION.SDK_INT < 34) "na" else try {
+        val st = ctx.packageManager.getComponentEnabledSetting(android.content.ComponentName(ctx.packageName, "app.kwallet.KwCredService"))
+        if (st == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED) "on" else "off"
+    } catch (_: Exception) { "off" }
+
+    /** v3.99.52: turn Kwallet's passkey provider on or off. Off deletes nothing: there is nothing stored to delete. */
+    @JavascriptInterface
+    fun setPkProvider(on: Boolean): Boolean = if (Build.VERSION.SDK_INT < 34) false else try {
+        val pm = ctx.packageManager
+        val st = if (on) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        pm.setComponentEnabledSetting(android.content.ComponentName(ctx.packageName, "app.kwallet.KwCredService"), st, android.content.pm.PackageManager.DONT_KILL_APP)
+        true
+    } catch (_: Exception) { false }
+
+    /** v3.99.52: Android's own passkey provider settings, where the user picks Kwallet (falls back to Settings) */
+    @JavascriptInterface
+    fun openPkSettings(): Boolean {
+        val pkg = android.net.Uri.parse("package:" + ctx.packageName)
+        for (i in listOf(android.content.Intent("android.settings.CREDENTIAL_PROVIDER").setData(pkg), android.content.Intent(android.provider.Settings.ACTION_SETTINGS))) {
+            try { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); return true } catch (_: Exception) {}
+        }
+        return false
+    }
+
     /** v3.84: HMAC-SHA256 with a non-exportable Keystore key (base64 in, base64 out; "" if unavailable). */
     @JavascriptInterface
     fun teeMac(b64: String): String = try { KwKeys.mac(Base64.decode(b64, Base64.NO_WRAP)) } catch (_: Exception) { "" }

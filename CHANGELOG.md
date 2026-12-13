@@ -1,5 +1,15 @@
 # Changelog
 
+## Kwallet 3.99.52 / Hwallet 1.9.52 (beta, pre-release)
+
+- New, off by default: **Passkeys (beta)** in Settings (Android 14+). Kwallet becomes its own passkey provider for every app and every browser, with 0 bytes stored: each passkey is the seed's passkey #n for the site, rebuilt from the seed at every sign-in, and its number travels inside the credential ID the site keeps. Restore the seed on any phone and every passkey is back.
+- Same passkeys as the ones Kwallet already makes for TextAuth (same keys, same credential IDs), on the same sign sheet with the same PIN / biometric check.
+- No caller list and still no internet: a browser's origin is the one Android hands over for that browser; any other app is signed in as `android:apk-key-hash:<its certificate>`, and the site's server decides. The sheet shows which app asks.
+- Sign-in where the site names your passkeys (email first) works with nothing stored. Username-less sign-in offers passkey #1; sites that insist on the user handle can't be served without storing it, so use their email-first sign-in.
+- Turning it off removes Kwallet from Android's passkey list and deletes nothing, because nothing was stored.
+- CI: a `-beta` tag publishes a pre-release that never becomes Latest.
+- Hwallet: version bump only.
+
 ## Kwallet 3.99.51 / Hwallet 1.9.51
 
 - Post-quantum engine keys: each paired TextAuth address's keys are now wrapped by a hybrid of the Keystore RSA key and ML-KEM-768 (FIPS 203, BouncyCastle 1.80). Opening them needs both halves; the ML-KEM secret key is itself sealed by a Keystore AES key that opens only after your fingerprint, face or screen lock. A future quantum computer that breaks RSA alone can't open them.
