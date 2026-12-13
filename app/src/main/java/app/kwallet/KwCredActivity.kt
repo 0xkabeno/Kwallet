@@ -56,6 +56,7 @@ class KwCredActivity : SignActivity() {
     private var askedId: String? = null
     private var proposedAd: ByteArray? = null
     private var wantsCredProps = false
+    private var createType = "slot"   // v3.99.53: slot (username-less) or name (the site said no username-less)
     private var prfExt: JSONObject? = null
     private var refusal: Fail? = null
 
@@ -231,13 +232,16 @@ class KwCredActivity : SignActivity() {
             .put("exclude", idList(rj.optJSONArray("excludeCredentials")))   // the site's own passkeys: their numbers are skipped
             .put("usedSlots", JSONArray())                                    // 0 bytes: nothing remembered here
             .put("uv", sel.optString("userVerification", "preferred") != "discouraged")
+            /* v3.99.53: the site's hint picks the passkey type; only an explicit "discouraged" gives a name passkey */
+            .put("rk", sel.optString("residentKey", "").ifEmpty { if (sel.optBoolean("requireResidentKey", false)) "required" else "" })
         prfExt?.let { p -> params.put("prfOn", true); prfPair(p.optJSONObject("eval"))?.let { params.put("prf", it) } }
         return request(params, c.origin)
     }
 
     private fun createAnswer(a: JSONObject): Intent {
         val credIdS = a.optString("credId", "").ifEmpty { throw Fail("unknown", "Kwallet returned no credential id") }
-        if (KwCredService.kwSlot(credIdS) < 1) throw Fail("unknown", "Bad credential id")
+        if (KwCredService.kwSlot(credIdS) < 1 && !KwCredService.maybeV2(credIdS)) throw Fail("unknown", "Bad credential id")
+        createType = if (a.optString("type", "slot") == "name") "name" else "slot"
         val authData = KwCredService.b64d(a.optString("authData", "")) ?: throw Fail("unknown", "Kwallet returned no authenticator data")
         if (authData.size < 56 || !authData.copyOfRange(0, 32).contentEquals(sha256(rpId.toByteArray(Charsets.UTF_8))) || (authData[32].toInt() and 0x41) != 0x41)
             throw Fail("unknown", "Kwallet returned bad authenticator data")
@@ -250,7 +254,7 @@ class KwCredActivity : SignActivity() {
             .put("authenticatorData", b64u(authData))
         a.optString("publicKey", "").takeIf { it.isNotEmpty() && !a.isNull("publicKey") }?.let { resp.put("publicKey", it) }
         val ext = JSONObject()
-        if (wantsCredProps) ext.put("credProps", JSONObject().put("rk", true))
+        if (wantsCredProps) ext.put("credProps", JSONObject().put("rk", createType == "slot"))
         if (prfExt != null) {
             val res = prfResults(a)
             val pr = JSONObject().put("enabled", res != null || a.optBoolean("prfOn", false))
@@ -323,7 +327,8 @@ class KwCredActivity : SignActivity() {
             .put("clientDataJSON", b64u(cdj ?: "{}".toByteArray()))
             .put("authenticatorData", b64u(ad))
             .put("signature", b64u(sig))
-        /* 0 bytes: the site's user ID was never kept, so no userHandle (sites that find the account by credential ID accept this) */
+        /* v3.99.53: a name passkey carries the site's user ID inside its ID, so it is handed back; a slot passkey has none */
+        a.optString("userHandle", "").takeIf { it.isNotEmpty() && !a.isNull("userHandle") && KwCredService.b64d(it) != null }?.let { resp.put("userHandle", it) }
         val json = JSONObject()
             .put("id", usedId).put("rawId", usedId).put("type", "public-key")
             .put("response", resp)

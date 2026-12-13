@@ -42,6 +42,8 @@ class KwCredService : CredentialProviderService() {
         const val EXTRA_RP_ID = "rpId"
         const val EXTRA_SLOT = "slot"
         const val PK_N = 20   // same as the sign page's PK_N
+        const val V2_LEN = 160   // v3.99.53: every v2 credential ID (slot or name) is 160 random-looking bytes
+        const val LIST_N = 5     // v3.99.53: username-less sign-in lists slots #1..#5 (nothing is stored, so no count is known)
         private val seq = AtomicInteger((System.currentTimeMillis() and 0xFFFF).toInt())
         fun nextCode(): Int = seq.incrementAndGet() and 0x7FFFFFFF
 
@@ -49,7 +51,10 @@ class KwCredService : CredentialProviderService() {
             Base64.decode(s.trimEnd('='), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
         } catch (_: Exception) { null }
 
-        /** the passkey number inside a Kwallet credential ID, or -1 when the ID is not Kwallet's */
+        /** v3.99.53: a v2 ID can only be read with the paired account, so here it is just "160 bytes, maybe Kwallet's" */
+        fun maybeV2(id: String): Boolean = b64d(id)?.size == V2_LEN
+
+        /** the passkey number inside a Kwallet v1 credential ID, or -1 when the ID is not Kwallet's */
         fun kwSlot(id: String): Int {
             val b = b64d(id) ?: return -1
             if (b.size != 21 || b[0] != 0x6b.toByte() || b[1] != 0x77.toByte() || b[2] != 1.toByte()) return -1
@@ -101,10 +106,18 @@ class KwCredService : CredentialProviderService() {
                 if (allow != null) for (k in 0 until allow.length()) allow.optJSONObject(k)?.optString("id", "")?.takeIf { it.isNotEmpty() }?.let { ids.add(it) }
                 val ex = if (rpId.isNotEmpty()) mapOf(EXTRA_RP_ID to rpId) else emptyMap()
                 if (ids.isEmpty()) {
-                    /* username-less sign-in: the site names no passkey, so Kwallet offers the seed's passkey #1 for it */
-                    b.addCredentialEntry(PublicKeyCredentialEntry.Builder(this, "Passkey #1", handoff(ACTION_GET, ex, 1), opt)
+                    /* username-less sign-in: the site names no passkey, so Kwallet lists the seed's slot passkeys #1..#LIST_N */
+                    for (n in 1..LIST_N) b.addCredentialEntry(PublicKeyCredentialEntry.Builder(this, "Passkey #$n", handoff(ACTION_GET, ex, n), opt)
                         .setDisplayName(if (rpId.isNotEmpty()) "Kwallet \u00b7 $rpId" else "Kwallet").build())
                     continue
+                }
+                /* v3.99.53: v2 IDs are read on Kwallet's sheet (slot number or the name inside), after the seed's account is known */
+                var v2 = 0
+                for (id in ids) {
+                    if (!maybeV2(id) || v2 >= PK_N) continue
+                    v2++
+                    b.addCredentialEntry(PublicKeyCredentialEntry.Builder(this, "Kwallet passkey", handoff(ACTION_GET, ex + (EXTRA_CRED_ID to id)), opt)
+                        .setDisplayName(if (rpId.isNotEmpty()) "Kwallet \u00b7 $rpId" else "Kwallet").build())
                 }
                 /* the site named its passkeys: only Kwallet's own IDs get an entry, each with the number inside it */
                 for (id in ids) {

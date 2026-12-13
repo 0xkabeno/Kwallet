@@ -40,6 +40,10 @@ jobs:
       - name: Nostr key check (NIP-06 vector, headless Chrome)
         run: bash ci/nostr_check.sh
 
+      # v3.99.53: 0-byte passkeys v2 (slot + name IDs, keys, signatures) in the page's own code
+      - name: Passkey v2 check (headless Chrome)
+        run: bash ci/passkey2_check.sh
+
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin

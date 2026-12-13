@@ -1,5 +1,16 @@
 # Changelog
 
+## Kwallet 3.99.53 / Hwallet 1.9.53 (beta, pre-release)
+
+- Passkeys (beta) v2, still 0 bytes stored, two kinds baked in and picked by the site's own request:
+  - **Slot passkeys** (default): username-less sign-in works. The site's "Sign in with passkey" lists your passkeys #1 to #5 for that site; pick the one you made. Nothing is remembered, so Kwallet rebuilds each one from your seed, the site and its number.
+  - **Name passkeys**: when a site says it wants no username-less passkey, its passkey carries your username or email, its creation date and the site's user ID inside its credential ID, sealed. At sign-in the site hands it back and Kwallet's sheet shows the name and date, and returns the user handle.
+- Every new credential ID is 160 bytes that look random, so a site can't tell Kwallet or the kind of passkey. AAGUID is Google Password Manager's, attestation none.
+- Passkeys made with 3.99.52 still sign in when the site names them (email first). Username-less sign-in now offers v2 slot passkeys only.
+- TextAuth's passkeys are unchanged.
+- CI: a headless check of the v2 passkey code (IDs, tampering, other accounts, keys, signatures).
+- Hwallet: version bump only.
+
 ## Kwallet 3.99.52 / Hwallet 1.9.52 (beta, pre-release)
 
 - New, off by default: **Passkeys (beta)** in Settings (Android 14+). Kwallet becomes its own passkey provider for every app and every browser, with 0 bytes stored: each passkey is the seed's passkey #n for the site, rebuilt from the seed at every sign-in, and its number travels inside the credential ID the site keeps. Restore the seed on any phone and every passkey is back.

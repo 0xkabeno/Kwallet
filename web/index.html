@@ -12976,7 +12976,7 @@ let currentNetwork = 'eth';
 let currentMnemonic = '';
 let currentSeedType = 'bip39'; // 'bip39' | 'xmr' | 'poly'
 let currentPassphrase = ''; // optional BIP39 passphrase ("25th word"); '' = standard wallet
-const APP_VERSION = '3.99.52';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
+const APP_VERSION = '3.99.53';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
 const APP_BUILD = '2026-10-15';
 let derivedRows = [];
 let copiedState = {};
@@ -26069,21 +26069,31 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
         var used = {};
         (Array.isArray(P.usedSlots) ? P.usedSlots : []).forEach(function (i) { if ((i | 0) === +i && i >= 1 && i <= PK_N) used[i] = 1; });
         slots(P.exclude).forEach(function (x) { used[x.i] = 1; });
+        /* v3.99.53: Kwallet's own provider makes v2 passkeys: a slot (username-less) unless the site says it wants no username-less one */
+        var k2 = kwCaller() === KCM, nm2 = k2 && String(P.rk || '') === 'discouraged';
+        if (k2) (Array.isArray(P.exclude) ? P.exclude : []).forEach(function (h) { var u = KwPasskey.ub64(h), o = u && u.length === KwPasskey.v2.LEN ? KwPasskey.v2.open(R.from, rp, u) : null; if (o && o.t === 'slot') used[o.n] = 1; });
         var sl = 0; for (var si = 1; si <= PK_N; si++) if (!used[si]) { sl = si; break; }
-        if (!sl) return 'All ' + PK_N + ' passkeys of this seed for ' + esc(rp) + ' are in use. Delete one in TextAuth first.';
+        if (!sl && !nm2) return 'All ' + PK_N + ' passkeys of this seed for ' + esc(rp) + ' are in use. Delete one in TextAuth first.';
         var uid = KwPasskey.ub64(P.userId);
         DS.pkSlot = sl; DS.pkUser = { id: uid && uid.length <= 64 ? P.userId : '', name: clean(P.userName, 128), disp: clean(P.userDisplayName, 128) }; DS.pkRpName = clean(P.rpName, 64);
+        DS.pk2 = null; DS.pkWhen = '';
+        if (nm2) { var id2 = KwPasskey.v2.seal(R.from, rp, { uid: uid && uid.length <= 64 ? uid : new Uint8Array(0), name: DS.pkUser.name || DS.pkUser.disp, time: Date.now() }); DS.pk2 = { t: 'name', nonce: id2.slice(0, 16), cred: id2 }; DS.pkSlot = 0; }
+        else if (k2) DS.pk2 = { t: 'slot', n: sl, cred: KwPasskey.v2.slotId(R.from, rp, sl) };
         DS.view = { title: 'Create passkey' };
       } else if (P.op === 'get') {
         var ad = KwPasskey.ub64(P.authData);
         /* Kwallet signs only a plain assertion authData for THIS site: rpIdHash, flags (UP set, no AT / ED), sign count */
         if (!ad || ad.length !== 37 || KwPasskey.hex(ad.slice(0, 32)) !== KwPasskey.hex(KwPasskey._t.sha(new TextEncoder().encode(rp))) || !(ad[32] & 1) || (ad[32] & 0xc0)) return 'The passkey request could not be read.';
         var tr = [];
-        if (P.credId != null && P.credId !== '') { tr = slots([P.credId]); if (!tr.length) return 'This passkey is not from Kwallet.'; }
-        else if (Array.isArray(P.allow) && P.allow.length) { tr = slots(P.allow); if (!tr.length) return 'The site asked for a passkey that is not in Kwallet.'; }
-        else if ((P.slot | 0) === +P.slot && P.slot >= 1 && P.slot <= PK_N) tr = [{ i: +P.slot, c: null }];
+        /* v3.99.53: Kwallet's own provider reads v2 IDs (slot or name) and still accepts the beta's v1 IDs */
+        var k2g = kwCaller() === KCM, ids2 = function (a) { var out = []; (Array.isArray(a) ? a : []).forEach(function (h) { var u = KwPasskey.ub64(h); if (!u) return; if (u.length === 21) { var i1 = KwPasskey.idxOf(u); if (i1 >= 1 && i1 <= PK_N) out.push({ i: i1, c: u }); } else if (u.length === KwPasskey.v2.LEN) { var o = KwPasskey.v2.open(R.from, rp, u); if (o) out.push({ i: o.t === 'slot' ? o.n : 0, c: u, w: o }); } }); return out; };
+        if (P.credId != null && P.credId !== '') { tr = k2g ? ids2([P.credId]) : slots([P.credId]); if (!tr.length) return k2g ? 'This passkey is not from this seed.' : 'This passkey is not from Kwallet.'; }
+        else if (Array.isArray(P.allow) && P.allow.length) { tr = k2g ? ids2(P.allow) : slots(P.allow); if (!tr.length) return 'The site asked for a passkey that is not in Kwallet.'; }
+        else if ((P.slot | 0) === +P.slot && P.slot >= 1 && P.slot <= PK_N) tr = k2g ? [{ i: +P.slot, c: KwPasskey.v2.slotId(R.from, rp, +P.slot), w: { t: 'slot', n: +P.slot } }] : [{ i: +P.slot, c: null }];
         else return 'The passkey request names no passkey.';
         DS.pkAd = ad; DS.pkTry = tr.slice(0, PK_N); DS.pkSlot = tr[0].i; DS.pkUser = { name: clean(P.userName, 128), disp: clean(P.userDisplayName, 128) };
+        DS.pk2 = tr[0].w || null; DS.pkWhen = '';
+        if (DS.pk2 && DS.pk2.t === 'name') { DS.pkUser = { name: clean(DS.pk2.name, 128), disp: '' }; try { DS.pkWhen = 'Created ' + new Date(DS.pk2.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { DS.pkWhen = ''; } }
         DS.view = { title: 'Sign in' };
       } else return 'The passkey request could not be read.';
       return '';
@@ -26303,7 +26313,8 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       var un = DS.pkUser || {}, who = un.disp || un.name || '';
       /* v3.99.43: the passkey row names the passkey (the site's user.name, else displayName, as TextAuth saved it) + its slot */
       var pkn = un.name || un.disp || '';
-      o.main += HWP.card(HWP.kv('Passkey', (pkn ? esc(pkn) + ' \u00b7 ' : '') + '#' + DS.pkSlot, (DS.pkOp === 'create' ? 'New passkey \u00b7 restores with your seed' : 'From this seed') + ' \u00b7 ' + esc(DS.pkRp)) +
+      var pkTag = DS.pk2 && DS.pk2.t === 'name' ? (DS.pkWhen ? esc(DS.pkWhen) : 'Signs in by name') : '#' + DS.pkSlot;   /* v3.99.53 */
+      o.main += HWP.card(HWP.kv('Passkey', (pkn ? esc(pkn) + ' \u00b7 ' : '') + pkTag, (DS.pkOp === 'create' ? 'New passkey \u00b7 restores with your seed' : 'From this seed') + ' \u00b7 ' + esc(DS.pkRp)) +
         HWP.kv('Site', esc(DS.pkRpName && DS.pkOp === 'create' ? DS.pkRpName : DS.pkRp), DS.pkApp ? 'App ' + esc(DS.pkApp) : esc(DS.pkOrigin), { sm: true }) +
         (un.disp && un.name && un.disp !== un.name ? HWP.kv('Account', esc(un.disp), esc(un.name), { sm: true }) : ''));
       o.main += HWP.cap('Free \u00b7 no funds move.');
@@ -26685,7 +26696,69 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       var r = { vaultMaster: b64u(vm), vaultIdSk: b64u(sk), vaultIdPk: b64u(pk) }; k.fill(0); ikm.fill(0); vm.fill(0); sk.fill(0);
       return r;
     }
-    return { make: make, assert: assert, ids: ids, coseOf: coseOf, idxOf: idxOf, unhex: unhex, hex: hex, keyHex: keyHex, coseD: coseD, idD: idD, assertD: assertD, makeH: makeH, assertH: assertH, prfH: prfH, vault: vault, ub64: ub64, b64u: b64u, _t: { pub: pub, sign: sign, verify: verify, keyOf: keyOf, sha: sha, hkdf: hkdf } };
+    /* ---------- v3.99.53: 0-byte passkeys v2 (Kwallet's own provider only; TextAuth keeps v1) ----------
+       Every v2 credential ID is 160 bytes that look random, so a site can't tell Kwallet or the passkey type.
+       IDs come from the paired account (public, never sent to the site) + site; keys always come from the seed.
+       slot: ID = HKDF(L, 'kw-pk2-slot', n), key from seed + site + n. Rebuilt with no ID at all: username-less sign-in.
+       name: ID = nonce(16) | sealed(128) | tag(16): holds the site's user name, user ID and creation time, key from
+             seed + site + nonce. Opened only when the site hands the ID back (email / username first sign-in).
+       Nothing is stored anywhere. */
+    var PK2_LEN = 160;
+    function lroot(from, rpId) { return sha(te.encode('kw-pk2-label|' + String(from) + '|' + String(rpId))); }
+    function slotId2(from, rpId, n) { return hkdf(lroot(from, rpId), te.encode('kw-pk2-slot'), te.encode(String(n | 0)), PK2_LEN); }
+    function eq(a, b) { if (!a || !b || a.length !== b.length) return false; var x = 0; for (var i = 0; i < a.length; i++) x |= a[i] ^ b[i]; return x === 0; }
+    function cut(u, n) { if (u.length <= n) return u; var e = n; while (e > 0 && (u[e] & 0xc0) === 0x80) e--; return u.slice(0, e); }
+    function nameMac(L, nonce, ct) { return hmac(hkdf(L, nonce, te.encode('kw-pk2-mac'), 32), cat([nonce, ct])).slice(0, 16); }
+    function sealName2(from, rpId, o) {
+      var L = lroot(from, rpId), nonce = o.nonce || crypto.getRandomValues(new Uint8Array(16));
+      var uid = o.uid || new Uint8Array(0); if (uid.length > 64) throw new Error('user id too long');
+      var nm = cut(te.encode(String(o.name || '')), 55), t = Math.max(0, Math.floor(+o.time || Date.now()));
+      var pt = new Uint8Array(128); pt[0] = 2;
+      for (var i = 6; i >= 1; i--) { pt[i] = t % 256; t = Math.floor(t / 256); }
+      pt[7] = uid.length; pt.set(uid, 8); pt[72] = nm.length; pt.set(nm, 73);
+      var ks = hkdf(L, nonce, te.encode('kw-pk2-enc'), 128), ct = new Uint8Array(128);
+      for (var j = 0; j < 128; j++) ct[j] = pt[j] ^ ks[j];
+      return cat([nonce, ct, nameMac(L, nonce, ct)]);
+    }
+    /* what a 160-byte ID is: { t: 'slot', n } | { t: 'name', nonce, uid, name, time } | null (not this account's) */
+    function openId2(from, rpId, id) {
+      if (!id || id.length !== PK2_LEN) return null;
+      var L = lroot(from, rpId), nonce = id.slice(0, 16), ct = id.slice(16, 144);
+      if (eq(nameMac(L, nonce, ct), id.slice(144))) {
+        var ks = hkdf(L, nonce, te.encode('kw-pk2-enc'), 128), pt = new Uint8Array(128);
+        for (var j = 0; j < 128; j++) pt[j] = ct[j] ^ ks[j];
+        if (pt[0] !== 2 || pt[7] > 64 || pt[72] > 55) return null;
+        var t = 0; for (var i = 1; i <= 6; i++) t = t * 256 + pt[i];
+        return { t: 'name', nonce: nonce, uid: pt.slice(8, 8 + pt[7]), name: new TextDecoder().decode(pt.slice(73, 73 + pt[72])), time: t };
+      }
+      for (var n = 1; n <= 64; n++) if (eq(slotId2(from, rpId, n), id)) return { t: 'slot', n: n };
+      return null;
+    }
+    function kx2(w) { return w.t === 'slot' ? te.encode('slot|' + (w.n | 0)) : cat([te.encode('name|'), w.nonce]); }
+    function key2(icpKeyHex, rpId, w) {
+      var h = sha(cat([te.encode('kwallet-passkey-v2|' + rpId + '|'), kx2(w), te.encode('|'), unhex(String(icpKeyHex).replace(/^0x/i, ''))]));
+      return md(bn(h), N - 1n) + 1n;
+    }
+    function makeH2(o) {
+      var d = key2(o.key, o.rpId, o.w), q = pub(d), cred = o.cred; d = 0n;
+      if (!cred || cred.length !== PK2_LEN) throw new Error('bad credential id');
+      /* AAGUID: Google Password Manager's (Nabil's choice, 2026-12-13), attestation none: an ordinary-looking passkey */
+      var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex('ea9b8d664d011d213ce4b6b48cb575d4'), new Uint8Array([0, cred.length]), cred, cose(q)]);
+      var att = cat([new Uint8Array([0xa3]), cbText('fmt'), cbText('none'), cbText('attStmt'), new Uint8Array([0xa0]), cbText('authData'), cbBytes(ad)]);
+      return { credId: b64u(cred), x: b64u(q.x), y: b64u(q.y), publicKey: b64u(spki(q)), cose: b64u(cose(q)), authData: b64u(ad), attestationObject: b64u(att) };
+    }
+    function assertH2(o) {
+      if (!o.authData || o.authData.length !== 37 || hex(o.authData.slice(0, 32)) !== hex(sha(te.encode(o.rpId))) || !o.cdh || o.cdh.length !== 32) throw new Error('Bad passkey request');
+      var d = key2(o.key, o.rpId, o.w), sg = sign(d, sha(cat([o.authData, o.cdh]))); d = 0n;
+      return { credId: b64u(o.cred), authData: b64u(o.authData), sig: b64u(sg) };
+    }
+    function prfH2(key, rpId, w, salts) {
+      var cr = sha(cat([te.encode('kwallet-passkey-prf-v2|' + rpId + '|'), kx2(w), te.encode('|'), unhex(String(key).replace(/^0x/i, ''))]));
+      var o = salts.map(function (sl) { return b64u(hmac(cr, sl)); }); cr.fill(0);
+      return o;
+    }
+    function pub2(icpKeyHex, rpId, w) { var d = key2(icpKeyHex, rpId, w), q = pub(d); d = 0n; return q; }
+    return { make: make, assert: assert, ids: ids, coseOf: coseOf, idxOf: idxOf, unhex: unhex, hex: hex, keyHex: keyHex, coseD: coseD, idD: idD, assertD: assertD, makeH: makeH, assertH: assertH, prfH: prfH, vault: vault, ub64: ub64, b64u: b64u, v2: { LEN: PK2_LEN, slotId: slotId2, seal: sealName2, open: openId2, make: makeH2, assert: assertH2, prf: prfH2, pub: pub2 }, _t: { pub: pub, sign: sign, verify: verify, keyOf: keyOf, sha: sha, hkdf: hkdf } };
   })();
   try { window.KwPasskey = KwPasskey; } catch (e) {}
   var PK_N = 20;   /* v3.99.12: passkeys #1..#20 of each relying party are looked up on II */
@@ -26773,7 +26846,10 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       if (P.op === 'get' && (DS.nmList || []).length) try { r.calls = kwIiCalls(pk, +P.nowMs); } catch (e) {}   /* v3.99.16 */
     }
     else if (m === 'pk_passkey') {   /* TextAuth */
-      if (P.op === 'create') { r = KwPasskey.makeH({ key: pk, rpId: DS.pkRp, idx: DS.pkSlot, uv: P.uv !== false }); r.slot = DS.pkSlot; }
+      var w2 = P.op === 'create' ? DS.pk2 : (DS.pkTry && DS.pkTry[0] && DS.pkTry[0].w) || null;
+      if (w2 && P.op === 'create') { r = KwPasskey.v2.make({ key: pk, rpId: DS.pkRp, w: w2, cred: w2.cred, uv: P.uv !== false }); r.slot = w2.t === 'slot' ? w2.n : 0; r.type = w2.t; }
+      else if (w2) { r = KwPasskey.v2.assert({ key: pk, rpId: DS.pkRp, w: w2, cred: DS.pkTry[0].c, authData: DS.pkAd, cdh: DS.pkCdh }); r.slot = DS.pkTry[0].i; r.type = w2.t; r.userHandle = w2.t === 'name' && w2.uid && w2.uid.length ? KwPasskey.b64u(w2.uid) : null; }
+      else if (P.op === 'create') { r = KwPasskey.makeH({ key: pk, rpId: DS.pkRp, idx: DS.pkSlot, uv: P.uv !== false }); r.slot = DS.pkSlot; }
       else {
         for (var ti = 0; ti < DS.pkTry.length && !r; ti++) { var tw = DS.pkTry[ti]; r = KwPasskey.assertH({ key: pk, rpId: DS.pkRp, idx: tw.i, cred: tw.c, authData: DS.pkAd, cdh: DS.pkCdh }); if (r) r.slot = tw.i; }
         if (!r) throw new Error('This passkey belongs to another seed. Pair TextAuth with that seed in Kwallet and try again.');
@@ -26781,7 +26857,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       }
       /* v3.99.45: PRF outputs when the site asked (TextAuth turns them into clientExtensionResults.prf) */
       var prfIn = (DS.pkPrfBy && r.credId && DS.pkPrfBy[r.credId]) || DS.pkPrf;
-      if (prfIn) { var po2 = KwPasskey.prfH(pk, DS.pkRp, r.slot, prfIn); r.prf = { first: po2[0] }; if (po2[1]) r.prf.second = po2[1]; }
+      if (prfIn) { var po2 = w2 ? KwPasskey.v2.prf(pk, DS.pkRp, w2, prfIn) : KwPasskey.prfH(pk, DS.pkRp, r.slot, prfIn); r.prf = { first: po2[0] }; if (po2[1]) r.prf.second = po2[1]; }
       if (P.prfOn === true || prfIn) r.prfOn = true;   /* this Kwallet answers PRF for the passkey (TextAuth: prf.enabled on create) */
     }
     else if (m === 'icp_iiNames') {   /* v3.99.12: one identity_info call per identity, signed by its passkey */
