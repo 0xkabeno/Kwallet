@@ -7,6 +7,10 @@ CH=$(command -v google-chrome || command -v chromium || command -v chromium-brow
 [ -n "$CH" ] || { echo "::error::no Chrome on this runner, passkey v2 check cannot run"; exit 1; }
 D=$(mktemp -d); T="$D/pk2.html"
 cp web/index.html "$T"
+# KwPasskey lives inside the sign page's closure (only runs on the sign sheet), so its block is lifted out as-is
+S=$(grep -n '^  var KwPasskey = (function () {$' web/index.html | cut -d: -f1); E=$(grep -n '^  try { window.KwPasskey = KwPasskey; } catch (e) {}$' web/index.html | cut -d: -f1)
+[ -n "$S" ] && [ -n "$E" ] || { echo "::error::KwPasskey block not found"; exit 1; }
+{ echo '<script>(function () {'; sed -n "${S},${E}p" web/index.html; echo '})();</script>'; } >> "$T"
 cat >> "$T" <<'JS'
 <script>
 (function () {
