@@ -78,6 +78,34 @@
             android:launchMode="standard"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|smallestScreenSize|uiMode|density" />
 
+        <!-- v3.99.52 (0-byte passkeys, beta): Kwallet's own passkey provider for every app and browser. Nothing is stored: each
+             passkey is rebuilt from the seed. Off until Settings > Passkeys (beta) enables both components; Android's
+             Passwords & passkeys settings then lists Kwallet. The sheet is the normal sign sheet, opened only by our
+             own PendingIntents (not exported). -->
+        <service
+            android:name=".KwCredService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Kwallet"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE"
+            tools:targetApi="34">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.credentials.provider"
+                android:resource="@xml/kw_passkeys" />
+        </service>
+        <activity
+            android:name=".KwCredActivity"
+            android:exported="false"
+            android:theme="@style/Theme.KwSign"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="standard"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|smallestScreenSize|uiMode|density"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- P2a (#97a): Hwallet wakes Kwallet's process (and loads the WebView engine) just before it may ask for a signature,
              so the sign sheet opens fast. Only apps signed with the Kwallet key may send it; it starts nothing visible. -->
         <receiver

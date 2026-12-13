@@ -12976,7 +12976,7 @@ let currentNetwork = 'eth';
 let currentMnemonic = '';
 let currentSeedType = 'bip39'; // 'bip39' | 'xmr' | 'poly'
 let currentPassphrase = ''; // optional BIP39 passphrase ("25th word"); '' = standard wallet
-const APP_VERSION = '3.99.51';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
+const APP_VERSION = '3.99.52';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
 const APP_BUILD = '2026-10-15';
 let derivedRows = [];
 let copiedState = {};
@@ -17097,6 +17097,8 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
       row('kws-replay', I.play, 'Play opening screen', null) +
       row('kws-ui', 'M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z', 'UI style', '') + /* v3.98.2 (push 8 #4): UI style sits in Appearance (no one-row Look section) */
       '</div><div class="kws-sec">Hwallet</div><div class="kws-grp">' + row('kws-hwpin', 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z', 'Require PIN to sign', '', '<span class="kws-sw" aria-hidden="true"></span>') +
+      /* v3.99.52: 0-byte passkeys (beta), Android 14+ */
+      (window.HarkNative && HarkNative.pkProvider && HarkNative.pkProvider() !== 'na' ? '</div><div class="kws-sec">Passkeys</div><div class="kws-grp">' + row('kws-pk0', 'M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z', 'Passkeys (beta)', '', '<span class="kws-sw" aria-hidden="true"></span>') : '') +
       '</div><div class="kws-sec" id="kws-air-sec">QR air-gap</div><div class="kws-grp">' +   /* v3.99.14: Kwallet on an offline phone, Hwallet on another */
       row('kws-air-add', 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z', 'Add seed for QR air-gap', '') +
       row('kws-air-pair', 'M3 11h8V3H3v8zm2-6h4v4H5V5zm-2 16h8v-8H3v8zm2-6h4v4H5v-4zm8-12v8h8V3h-8zm6 6h-4V5h4v4zm0 10h2v2h-2zm-6-6h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2zm0-4h2v2h-2zm2 2h2v2h-2z', 'Pair with Hwallet', '') +
@@ -17179,6 +17181,14 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
         });
       });
     };
+    if ($('kws-pk0')) $('kws-pk0').onclick = function () {   /* v3.99.52 */
+      tick(); var now = 'off'; try { now = HarkNative.pkProvider(); } catch (x) {}
+      var want = now !== 'on', ok = false; try { ok = HarkNative.setPkProvider(want); } catch (x) {}
+      try { FX.buzz(10); } catch (x) {} sync();
+      if (!ok) { toast('Could not change passkeys'); return; }
+      if (want) { toast('Passkeys on. Now pick Kwallet in Android\u2019s passkey settings'); setTimeout(function () { try { HarkNative.openPkSettings(); } catch (x) {} }, 700); }
+      else toast('Passkeys off. Nothing was stored, so nothing is lost');
+    };
     $('kws-hwpin').onclick = function () { tick(); if (window.KwHw) { KwHw.setReqPin(!KwHw.reqPin()); try { FX.buzz(10); } catch (x) {} } sync(); };
     document.addEventListener('kwallet-pinmode', sync);
   }
@@ -17202,6 +17212,7 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
     if ($('kws-hw-s') && window.KwHw) $('kws-hw-s').textContent = KwHw.summary();
     if ($('kws-ui-s') && window.KwUi) $('kws-ui-s').textContent = KwUi.label();
     if ($('kws-bk') && window.KwBackup) { var bo = KwBackup.on(); $('kws-bk').classList.toggle('on', bo); $('kws-bk').setAttribute('aria-pressed', bo ? 'true' : 'false'); $('kws-bk-s').textContent = bo ? 'Asks for 3 words of each kept seed every 90 days' : 'Off'; }
+    if ($('kws-pk0')) { var pk0 = 'off'; try { pk0 = HarkNative.pkProvider(); } catch (x) {} var pon = pk0 === 'on'; $('kws-pk0').classList.toggle('on', pon); $('kws-pk0').setAttribute('aria-pressed', pon ? 'true' : 'false'); if ($('kws-pk0-s')) $('kws-pk0-s').textContent = pon ? 'Every app and browser. Rebuilt from your seed, 0 bytes stored' : 'Off. Kwallet offers no passkeys to apps'; }
     if ($('kws-hwpin') && window.KwHw) { var hp = KwHw.reqPin(); $('kws-hwpin').classList.toggle('on', hp); $('kws-hwpin').setAttribute('aria-pressed', hp ? 'true' : 'false'); $('kws-hwpin-s').textContent = hp ? 'One PIN or biometric check after you tap Confirm' : 'Off. One tap on Confirm signs'; }
     if ($('kws-air-add') && window.KwAir) {   /* v3.99.14: QR air-gap rows */
       var aL = airL(), aOn = aL.length > 0, aSeed = typeof currentMnemonic !== 'undefined' && !!currentMnemonic;
@@ -24147,7 +24158,11 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
        Hwallet listen to each other over the live link; only the user's decision (or Cancel in Hwallet) ends a request. */
     /* TextAuth: pk_* only for the verified app.textauth, and app.textauth may ask for nothing else */
     var cpk = kwCaller(), isTA = cpk === TEXTAUTH, isPk = REQ.action === 'dapp' && PKM.hasOwnProperty(String(REQ.method || ''));
-    if (isPk && !isTA) return fail('Only TextAuth can ask Kwallet for this.', 'Nothing was signed.');
+    /* v3.99.52: Kwallet's own passkey provider may ask for passkeys only (every app and browser; the origin is Android's) */
+    var isKcm = cpk === KCM;
+    if (isKcm && (!isPk || REQ.method !== 'pk_passkey' || REQ.air)) return fail('Bad request.', 'Nothing was signed.');
+    if (isKcm && !REQ.from) { REQ.from = kcmFrom(); if (!REQ.from) return fail('No seed is paired in Kwallet yet.', 'Pair a seed first (Settings &gt; Hwallet signer, or pair TextAuth), then try again. Nothing was signed.'); }
+    if (isPk && !isTA && !isKcm) return fail('Only TextAuth can ask Kwallet for this.', 'Nothing was signed.');
     /* v3.99.43: TextAuth may also send ICP (ICP and ICP tokens: Send, Top up storage); every other chain stays refused */
     var isTaIcp = isTA && REQ.action === 'sign' && REQ.chain === 'icp';
     if (isTA && !isPk && !isTaIcp) return fail('TextAuth can only ask Kwallet for passkeys, pairing and ICP payments.', 'Nothing was signed.');
@@ -25365,6 +25380,10 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
        SignActivity verified (package + pinned signing cert), read through KwSign.caller(); never a field of the request. */
     pk_passkey: ['icp', 'Passkey'], pk_pair: ['icp', 'Pair TextAuth'] };
   var PKM = { pk_passkey: 1, pk_pair: 1 }, TEXTAUTH = 'app.textauth';
+  /* v3.99.52 (0-byte passkeys, beta): Kwallet's own passkey provider (KwCredActivity). It sends pk_passkey only, with no "from" */
+  var KCM = 'app.kwallet.passkeys';
+  /* the seed its passkeys come from: the first paired seed's ICP account (lowest address number); nothing is stored for it */
+  function kcmFrom() { try { var L = pubList().filter(function (r) { return r && r.addrs && r.addrs.icp; }); L.sort(function (a, b) { return (a.index | 0) - (b.index | 0); }); return L.length ? String(L[0].addrs.icp) : ''; } catch (e) { return ''; } }
   /* the caller package SignActivity checked (callingActivity + signature / cert pin); '' on an older Kwallet shell */
   function kwCaller() { try { return window.KwSign && typeof KwSign.caller === 'function' ? String(KwSign.caller() || '') : ''; } catch (e) { return ''; } }
   Object.keys(P17M).forEach(function (k) { DM[k] = P17M[k][1]; DCH[k] = P17M[k][0]; });
@@ -26288,8 +26307,9 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
         HWP.kv('Site', esc(DS.pkRpName && DS.pkOp === 'create' ? DS.pkRpName : DS.pkRp), DS.pkApp ? 'App ' + esc(DS.pkApp) : esc(DS.pkOrigin), { sm: true }) +
         (un.disp && un.name && un.disp !== un.name ? HWP.kv('Account', esc(un.disp), esc(un.name), { sm: true }) : ''));
       o.main += HWP.cap('Free \u00b7 no funds move.');
-      if (DS.pkApp) o.warn.push('An Android app asks for a passkey for <b>' + esc(DS.pkRp) + '</b>. TextAuth checked that the app belongs to this site.');
-      o.det += kv('Site', esc(DS.pkRp), 'Relying party') + kv('Origin', esc(DS.pkApp ? DS.pkOrigin.slice(0, 32) + '\u2026' : DS.pkOrigin), DS.pkApp ? esc(DS.pkApp) : '') + kv('Key', 'P-256 (ES256)', 'Never leaves Kwallet') + kv('Asked by', 'TextAuth', '');
+      var kcm = kwCaller() === KCM;   /* v3.99.52: Kwallet's own provider: the app's real identity goes into the signature, the site decides */
+      if (DS.pkApp) o.warn.push(kcm ? 'The app <b>' + esc(DS.pkApp) + '</b> asks for a passkey for <b>' + esc(DS.pkRp) + '</b>. Its real identity is signed in, and the site decides.' : 'An Android app asks for a passkey for <b>' + esc(DS.pkRp) + '</b>. TextAuth checked that the app belongs to this site.');
+      o.det += kv('Site', esc(DS.pkRp), 'Relying party') + kv('Origin', esc(DS.pkApp ? DS.pkOrigin.slice(0, 32) + '\u2026' : DS.pkOrigin), DS.pkApp ? esc(DS.pkApp) : '') + kv('Key', 'P-256 (ES256)', kcm ? 'Rebuilt from your seed, nothing stored' : 'Never leaves Kwallet') + kv('Asked by', kcm ? 'Kwallet passkeys (beta)' : 'TextAuth', '');
       return o;
     }
     /* v3.99.12: Internet Identity passkeys get the same cards as every other request: what, which identity, and a free cap */
@@ -27128,7 +27148,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     DS.last = c; DS.key = m === 'eth_sendTransaction' ? String(c.fee) + '|' + R.nonce : '';
     var sname = HWP.siteName(R.site && R.site.name, R.origin) || DS.site, url = String(R.origin || '').replace(/\/+$/, '') || DS.site;
     if (m === 'pk_passkey') { sname = DS.pkRpName || DS.pkRp; url = DS.pkApp ? DS.pkApp : String(DS.pkOrigin || '').replace(/\/+$/, '') || DS.pkRp; }   /* v3.99.43: site.icon = favicon TextAuth fetched (data: URL), letter only if missing/broken */
-    var via = PKM[m] ? 'TextAuth' : { walletconnect: 'WalletConnect', browser: 'Hwallet Browser', swap: 'Hwallet Swap', fees: 'Hwallet Fees accounts', clean: 'Hwallet Clean up' }[R.via] || 'Hwallet';
+    var via = PKM[m] ? (kwCaller() === KCM ? 'Kwallet passkeys' : 'TextAuth') : { walletconnect: 'WalletConnect', browser: 'Hwallet Browser', swap: 'Hwallet Swap', fees: 'Hwallet Fees accounts', clean: 'Hwallet Clean up' }[R.via] || 'Hwallet';
     var p17 = !!P17M[m], isTx = !p17 && (m === 'eth_sendTransaction' || /signTransaction$/.test(m)), isMsg = !p17 && (m === 'personal_sign' || m === 'solana_signMessage' || m === 'tron_signMessage');
     var sym = DS.c === 'evm' ? DS.gsym : DS.c === 'sol' ? 'SOL' : 'TRX', fdec = DS.c === 'evm' ? 18 : DS.c === 'sol' ? 9 : 6;
     var warnsL = [], det = '', main = '', raw = '';

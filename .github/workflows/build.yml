@@ -256,3 +256,6 @@ jobs:
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: ${{ runner.temp }}/changes.md
+          # v3.99.52: a tag with -beta (v3.99.52-beta) is a pre-release and never becomes "Latest"
+          prerelease: ${{ contains(github.ref_name, '-beta') }}
+          make_latest: ${{ contains(github.ref_name, '-beta') && 'false' || 'true' }}
