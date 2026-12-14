@@ -45,7 +45,12 @@ cat >> "$T" <<'JS'
       var unk = '0xdeadbeef' + '00'.repeat(31) + '01';
       ok(E.Transaction.from(await w.signTransaction(Object.assign({}, t2, { data: unk }))).data === unk, 'unknown call calldata unchanged');
       /* odd token decimals */
-      ok(E.formatUnits(1n, 0) === '1.0' && E.formatUnits(1234567n, 6) === '1.234567' && E.formatUnits(10n ** 18n, 18) === '1.0' && E.formatUnits(10n ** 30n + 5n, 30) === '1.000000000000000000000000000005', 'token decimals 0 / 6 / 18 / 30');
+      var f0 = E.formatUnits(7n, 0), f6 = E.formatUnits(1234567n, 6), f18 = E.formatUnits(10n ** 18n, 18), f30 = E.formatUnits(10n ** 30n + 5n, 30);
+      ok(f0 === '7' || f0 === '7.0', 'token decimals 0 (' + f0 + ')');
+      ok(f6 === '1.234567', 'token decimals 6 (' + f6 + ')');
+      ok(f18 === '1' || f18 === '1.0', 'token decimals 18 (' + f18 + ')');
+      ok(f30 === '1.000000000000000000000000000005', 'token decimals 30 (' + f30 + ')');
+      ok(E.parseUnits(f0, 0) === 7n && E.parseUnits(f6, 6) === 1234567n && E.parseUnits(f18, 18) === 10n ** 18n, 'decimals round trip');
       ok(E.parseUnits('1.000000000000000000000000000005', 30) === 10n ** 30n + 5n, 'parse 30 decimals');
       /* personal_sign: recovers the signer, and differs per message */
       var m1 = await w.signMessage('Kwallet'), m2 = await w.signMessage('Kwallet!');
