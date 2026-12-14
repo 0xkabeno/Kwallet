@@ -14,7 +14,7 @@ The rest of the December 2026 audit for Kwallet (P3, P4, W1 to W8). Passkeys sti
 - **W6, App lock off.** Turning it off now shows "Store seeds unencrypted?" and then asks for your PIN.
 - **W7, signing tests.** New CI fixtures: EIP-155 signed bytes, EIP-1559 round trip and signer recovery, a chain-1 signature refused for chain 137, value 2^255 and unlimited approvals unchanged, unknown calls kept byte for byte, token decimals 0/6/18/30, personal_sign, Ed25519 RFC 8032 vectors.
 - **W8, docs.** README known limits and verify steps updated, passkeys and their limits and recovery documented, handoff note refreshed (docs/HANDOFF.txt).
-- CI: ci/argon2_check.js (RFC 9106 vector, Node parity, HTML App lock open / refuse / re-wrap), ci/audit55_check.js (P3, P4, W1, W4, W5, W6), ci/sign_check.sh (W7), unit tests KwPinTriesTest and KwLinksTest, and new required emulator steps (native PIN counter, links confirm, app PIN rule).
+- CI: ci/screen_check.js (W7 expected screen: Unlimited, decimals 0/6/18/30, huge/tiny amounts, unknown tokens, hostile names), ci/argon2_check.js (RFC 9106 vector, Node parity, HTML App lock open / refuse / re-wrap), ci/audit55_check.js (P3, P4, W1, W4, W5, W6), ci/sign_check.sh (W7), unit tests KwPinTriesTest and KwLinksTest, and new required emulator steps (native PIN counter, links confirm, app PIN rule).
 - Hwallet: version bump only.
 
 ## Kwallet 3.99.54 / Hwallet 1.9.54 (beta, pre-release)
