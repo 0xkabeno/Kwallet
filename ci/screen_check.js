@@ -39,7 +39,7 @@ try {
   g = S.amtTok((1n << 256n) - 1n, USDC); ok(g === '<b>Unlimited</b> USDC', 'max uint256 approve shows Unlimited USDC', g);
   g = S.amtTok(1n << 255n, USDC); ok(g === '<b>Unlimited</b> USDC', '2^255 shows Unlimited', g);
   g = S.amtTok((1n << 160n) - 1n, USDC); ok(g === '<b>Unlimited</b> USDC', 'Permit2 max uint160 shows Unlimited', g);
-  g = S.amtTok((1n << 255n) - 1n, UNK); ok(g === '<b>Unlimited</b> tokens', 'unlimited on an unknown token says tokens', g);
+  g = S.amtTok((1n << 256n) - 1n, UNK); ok(g === '<b>Unlimited</b> tokens', 'unlimited on an unknown token says tokens', g);
   g = S.amtTok(1234567n, USDC); ok(g === '1.234567 USDC', '6 decimals', g);
   g = S.amtTok(1234567000000n, USDC); ok(g === '1,234,567 USDC', 'thousands separators', g);
   g = S.amtTok(42n, NFT); ok(g === '42 NFT', '0 decimals', g);
@@ -47,7 +47,7 @@ try {
   g = S.amtTok(10n ** 30n, BIG); ok(g === '1 BIG', '30 decimals', g);
   g = S.amtTok(1n, WETH); ok(g === '0.000000000000000001 WETH', 'one wei is never shown as 0', g);
   g = S.amtTok(123456789012345678901234567890n, WETH); ok(g === '123,456,789,012.3456789 WETH', 'huge amount keeps every whole digit', g);
-  g = S.amtTok(1000n, UNK); ok(g.indexOf('1000 <small>raw units of 0xabcdef01') === 0, 'unknown token shows raw units and the contract', g);
+  g = S.amtTok(1000n, UNK); ok(g === '1000 <small>raw units of 0xabcdef\u2026cdef01</small>', 'unknown token shows raw units and the contract', g);
   g = S.amtTok(2500000000000000000n, null, true); ok(g === '2.5 ETH', "chain's own coin", g);
   g = S.amtTok(1000000n, EVIL); ok(g === '1 &lt;img src=x onerror=alert(1)&gt;', 'hostile token symbol is escaped', g);
   ok(S.esc('"><script>') === '&quot;&gt;&lt;script&gt;', 'esc escapes quotes and tags');
