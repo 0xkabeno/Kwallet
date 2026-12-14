@@ -45,7 +45,7 @@ cat >> "$T" <<'JS'
       [[ws, s1], [wn, n1]].forEach(function (c) {
         var mk = V.make({ key: key, rpId: rp, w: c[0], cred: c[1], uv: true });
         ok(H(U(mk.credId)) === H(c[1]), 'make returns the id');
-        var ad = U(mk.authData); ok(ad[32] === 0x5d && ad[53] === 0 && ad[54] === 160, 'create flags + id length'); ok(H(ad.slice(37, 53)) === '00000000000000000000000000000000', 'aaguid all zeros (3.99.55, audit P3)');
+        var ad = U(mk.authData); ok(ad[32] === 0x5d && ad[53] === 0 && ad[54] === 160, 'create flags + id length'); ok(H(ad.slice(37, 53)) === 'ea9b8d664d011d213ce4b6b48cb575d4', 'aaguid Google PM (3.99.56)');
         var q = { x: U(mk.x), y: U(mk.y) }, aad = new Uint8Array(37); aad.set(sha(te.encode(rp))); aad[32] = 0x1d;
         var cdh = sha(te.encode('challenge-' + c[0].t)), as = V.assert({ key: key, rpId: rp, w: c[0], cred: c[1], authData: aad, cdh: cdh });
         var msg = new Uint8Array(69); msg.set(aad); msg.set(cdh, 37);

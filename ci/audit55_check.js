@@ -24,9 +24,8 @@ function between(a, b) { const i = W.indexOf(a), j = W.indexOf(b, i + 1); if (i 
 
 (async () => {
   try {
-    /* ---------- P3: all-zero AAGUID, Google PM's gone ---------- */
-    ok(!W.includes('ea9b8d664d011d213ce4b6b48cb575d4'), 'P3: Google Password Manager AAGUID removed');
-    ok(/var AAGUID = '0{32}';/.test(W) && (W.match(/unhex\(AAGUID\)/g) || []).length === 2, 'P3: zero AAGUID used by v2 and v3 create');
+    /* ---------- P3 (3.99.56): Google Password Manager AAGUID again, Nabil's choice 2026-12-14 ---------- */
+    ok(/var AAGUID = 'ea9b8d664d011d213ce4b6b48cb575d4';/.test(W) && (W.match(/unhex\(AAGUID\)/g) || []).length === 2, 'P3: Google PM AAGUID used by v2 and v3 create');
 
     /* ---------- P4: a real user check before every Kwallet passkey signature ---------- */
     const src = lift('  function authOnce() {') + '\n' + lift('  async function pkUserCheck() {');

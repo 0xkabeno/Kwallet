@@ -13179,7 +13179,7 @@ let currentNetwork = 'eth';
 let currentMnemonic = '';
 let currentSeedType = 'bip39'; // 'bip39' | 'xmr' | 'poly'
 let currentPassphrase = ''; // optional BIP39 passphrase ("25th word"); '' = standard wallet
-const APP_VERSION = '3.99.55';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
+const APP_VERSION = '3.99.56';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
 const APP_BUILD = '2026-10-15';
 let derivedRows = [];
 let copiedState = {};
@@ -26814,7 +26814,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
   var KwPasskey = (function () {
     /* v3.99.55 (audit P3): all-zero authenticator ID (was Google Password Manager's). Only sent when a passkey is made, so
        passkeys made before keep signing in. */
-    var AAGUID = '00000000000000000000000000000000';
+    var AAGUID = 'ea9b8d664d011d213ce4b6b48cb575d4';   /* 3.99.56: Google Password Manager's again (Nabil, 2026-12-14); label only, attestation none */
     var P = (1n << 256n) - (1n << 224n) + (1n << 192n) + (1n << 96n) - 1n, N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
     var GX = BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), GY = BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5');
     var B = BigInt('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b');
@@ -26997,7 +26997,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     function makeH2(o) {
       var d = key2(o.key, o.rpId, o.w), q = pub(d), cred = o.cred; d = 0n;
       if (!cred || cred.length !== PK2_LEN) throw new Error('bad credential id');
-      /* AAGUID: all zeros since 3.99.55 (audit P3, Nabil's choice 2026-12-14; Google PM's before), attestation none */
+      /* AAGUID: Google PM's (3.99.53-3.99.54 and again since 3.99.56; zeros in 3.99.55), attestation none */
       var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex(AAGUID), new Uint8Array([0, cred.length]), cred, cose(q)]);
       var att = cat([new Uint8Array([0xa3]), cbText('fmt'), cbText('none'), cbText('attStmt'), new Uint8Array([0xa0]), cbText('authData'), cbBytes(ad)]);
       return { credId: b64u(cred), x: b64u(q.x), y: b64u(q.y), publicKey: b64u(spki(q)), cose: b64u(cose(q)), authData: b64u(ad), attestationObject: b64u(att) };
@@ -27062,7 +27062,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     function makeH3(o) {
       var d = key3(o.key, o.rpId, o.w), q = pub(d), cred = o.cred; d = 0n;
       if (!cred || cred.length !== PK2_LEN) throw new Error('bad credential id');
-      /* AAGUID: all zeros since 3.99.55, as v2 (audit P3); attestation none */
+      /* AAGUID: Google PM's since 3.99.56, as v2; attestation none */
       var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex(AAGUID), new Uint8Array([0, cred.length]), cred, cose(q)]);
       var att = cat([new Uint8Array([0xa3]), cbText('fmt'), cbText('none'), cbText('attStmt'), new Uint8Array([0xa0]), cbText('authData'), cbBytes(ad)]);
       return { credId: b64u(cred), x: b64u(q.x), y: b64u(q.y), publicKey: b64u(spki(q)), cose: b64u(cose(q)), authData: b64u(ad), attestationObject: b64u(att) };

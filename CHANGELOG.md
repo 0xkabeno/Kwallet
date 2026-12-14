@@ -1,5 +1,11 @@
 # Changelog
 
+## Kwallet 3.99.56 / Hwallet 1.9.56 (beta, pre-release)
+
+- **Passkeys show as Google Password Manager again.** New passkeys carry Google Password Manager's authenticator ID (ea9b8d66...), as in 3.99.53 and 3.99.54 (your choice, 2026-12-14). It is only a label sites may show; attestation stays none and nothing is stored. Passkeys made with 3.99.55 keep their zero ID and keep signing in.
+- CI: P3 check and both passkey checks now expect the Google PM ID.
+- Hwallet: version bump only.
+
 ## Kwallet 3.99.55 / Hwallet 1.9.55 (beta, pre-release)
 
 The rest of the December 2026 audit for Kwallet (P3, P4, W1 to W8). Passkeys still store 0 bytes, Kwallet still has no internet.
