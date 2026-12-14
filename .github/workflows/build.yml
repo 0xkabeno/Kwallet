@@ -53,6 +53,8 @@ jobs:
         run: bash ci/sign_check.sh
 
       # v3.99.55: audit fixes P3, P4, W1, W4, W5, W6 in the page's own code
+      - name: Argon2id + HTML App lock check (node)
+        run: node ci/argon2_check.js
       - name: Audit 3.99.55 check (node)
         run: node ci/audit55_check.js
 

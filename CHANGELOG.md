@@ -6,7 +6,7 @@ The rest of the December 2026 audit for Kwallet (P3, P4, W1 to W8). Passkeys sti
 
 - **P3, all-zero authenticator ID.** New passkeys no longer claim to be Google Password Manager's (your choice, 2026-12-14). It is only sent when a passkey is made, so every passkey made before keeps signing in.
 - **P4, a real user check before every passkey signature.** Kwallet's passkeys (Android's picker) always ask for your Kwallet PIN, biometrics or the phone's screen lock, App lock on or off. A phone with neither gets "Kwallet passkeys need a Kwallet PIN or a screen lock" and nothing is signed, so the UV flag is never set without a check.
-- **W1, browser build passcode.** The Kwallet HTML file (no secure chip) never offers a 6-digit PIN any more: it needs a passcode of at least 12 characters (five random words is best). An older PIN or short passcode is replaced right after the next unlock. The Android app keeps its PIN.
+- **W1, browser build passcode.** The Kwallet HTML file (no secure chip) never offers a 6-digit PIN any more: it needs a passcode of at least 12 characters (five random words is best). An older PIN or short passcode is replaced right after the next unlock. The passcode is now stretched with Argon2id (19 MiB memory, 2 passes, checked against RFC 9106) instead of PBKDF2, so a copied file is far slower to guess; an older vault is re-wrapped automatically on its next unlock. The Android app keeps its PIN with PBKDF2 plus the phone's secure chip.
 - **W2, no debug-key release.** A tagged release fails if the signing key is missing, and fails if the built certificate is not Kwallet's permanent one (321D0A62...689E2B).
 - **W3, links.** Kwallet opens only https links to the block explorers it shows and its GitHub, and only after showing you the whole address ("Open in your browser?"). Anything else is dropped. The sign sheet opens no links at all.
 - **W4, PIN retry delay.** The try counter and the delay now live in the Android app, not the page: each try is saved before the PIN is checked, the delay runs on the phone's uptime clock (changing the clock does nothing) and starts again after a reboot. Same numbers: 5 tries, then 30 s doubling.
@@ -14,7 +14,7 @@ The rest of the December 2026 audit for Kwallet (P3, P4, W1 to W8). Passkeys sti
 - **W6, App lock off.** Turning it off now shows "Store seeds unencrypted?" and then asks for your PIN.
 - **W7, signing tests.** New CI fixtures: EIP-155 signed bytes, EIP-1559 round trip and signer recovery, a chain-1 signature refused for chain 137, value 2^255 and unlimited approvals unchanged, unknown calls kept byte for byte, token decimals 0/6/18/30, personal_sign, Ed25519 RFC 8032 vectors.
 - **W8, docs.** README known limits and verify steps updated, passkeys and their limits and recovery documented, handoff note refreshed (docs/HANDOFF.txt).
-- CI: ci/audit55_check.js (P3, P4, W1, W4, W5, W6), ci/sign_check.sh (W7), unit tests KwPinTriesTest and KwLinksTest, and new required emulator steps (native PIN counter, links confirm, app PIN rule).
+- CI: ci/argon2_check.js (RFC 9106 vector, Node parity, HTML App lock open / refuse / re-wrap), ci/audit55_check.js (P3, P4, W1, W4, W5, W6), ci/sign_check.sh (W7), unit tests KwPinTriesTest and KwLinksTest, and new required emulator steps (native PIN counter, links confirm, app PIN rule).
 - Hwallet: version bump only.
 
 ## Kwallet 3.99.54 / Hwallet 1.9.54 (beta, pre-release)
