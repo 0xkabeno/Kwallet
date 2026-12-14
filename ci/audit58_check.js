@@ -23,7 +23,7 @@ ok(W.includes("v4 = !k2 && +P.v === 4") && W.includes("var v4g = !k2g && +P.v ==
 ok(W.includes("else if (DS.pk4) { r = pk4Sign(pk, P);"), 'v4: sign path goes to pk4Sign');
 ok(W.includes("DS.pk4R = KwPasskey.v4.root(getBip39SeedHex(mn4, sec.p || ''))") && W.includes("if (DS.pk4R) { try { DS.pk4R.fill(0); } catch (e) {} DS.pk4R = null; }"), 'v4: root from the BIP-39 seed at Confirm, cleared after');
 ok(W.includes("use.v === 4 ? KwPasskey.v4.prf(DS.pk4R"), 'v4: PRF');
-ok(W.includes("pkSeed: pkSeed, pkV: 4"), 'v4: pk_pair answers the seed ID');
+ok(W.includes("vaultIdPk: vk.vaultIdPk, pkV: 4 }") && W.includes("DS.pk4Sid = ''"), 'v4: pk_pair says v4; answers carry Kwallet\'s seed ID');
 ok(!/localStorage\.setItem\([^)]*pk4/i.test(W), 'v4: nothing stored');
 console.log((bad.length ? 'FAIL ' : 'ok   ') + 'audit 3.99.58: ' + (n - bad.length) + '/' + n);
 if (bad.length) { bad.forEach(b => console.log('::error::' + b)); process.exit(1); }

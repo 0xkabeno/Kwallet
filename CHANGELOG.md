@@ -3,7 +3,7 @@
 ## Kwallet 3.99.58 / Hwallet 1.9.58 (beta, pre-release)
 
 - **Passkeys v4: one root per seed (audit M2, M3, H1).** For TextAuth, new passkeys come from the 12 or 24 words themselves, with no address number. Each site gets one main passkey per seed. Another account on the same site gets a sealed extra with its own key, so two accounts never share a passkey. K decides which one, from the passkey IDs TextAuth already holds for the site. Nothing is stored.
-- **Seed ID.** Pairing with TextAuth now also answers the seed's public passkey ID (like 1234-5678-90), and every v4 passkey answer names it, so TextAuth files each passkey under its seed.
+- **Seed ID on every passkey.** Every v4 passkey answer names Kwallet's seed ID (the 1234-5678-90 TextAuth already shows), so TextAuth files each passkey under its seed. Pairing also tells TextAuth this Kwallet makes v4 passkeys.
 - **Re-registration refused (audit M1).** When a site lists a passkey this seed already made, K refuses to create a second one.
 - **Fixed browser list (audit C1).** Kwallet's own provider now checks the calling browser against a list shipped in the app (Google's Credential Manager list). It no longer builds the list from the caller.
 - **Apps can't pass their own hash (audit C2).** Only a listed browser that sent its origin may hand over a clientDataHash. For every other app, Kwallet builds the clientData itself.

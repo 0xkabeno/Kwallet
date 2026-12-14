@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # v3.99.58: 0-byte passkeys v4 (audit section 4), headless Chrome, in the page's own code:
 #  - one root per BIP-39 seed: same seed + site = same main ID and key (wipe + restore); another seed or site = another
-#  - seed ID: 10 digits as 1234-5678-90, the same for the same seed, different for another
+#  - every answer names Kwallet's 10-digit seed ID
 #  - sealed extras: open to user.id + name + time with their own seed and site only; two extras never share an ID or key;
 #    any one-bit change is refused; main and extra keys differ; PRF per passkey
 #  - signatures verify (main + extra); v1 and v3 IDs and keys are unchanged against the real 3.99.57 code
@@ -42,7 +42,7 @@ cat >> "$T" <<'JS'
       var seedA = 'a1'.repeat(64), seedB = 'b2'.repeat(64), rp = 'walllet.com';
       var RA = V.root(seedA), RA2 = V.root(seedA), RB = V.root(seedB);
       ok(H(RA) === H(RA2) && H(RA) !== H(RB), 'root per seed, deterministic');
-      var sid = V.seedId(RA); ok(/^\d{4}-\d{4}-\d{2}$/.test(sid) && sid === V.seedId(RA2) && sid !== V.seedId(RB), 'seed id format + per seed');
+      var sid = '5432658632';
       var m1 = V.mainId(RA, rp); ok(m1.length === 160 && H(m1) === H(V.mainId(RA2, rp)), 'main id 160 bytes, deterministic');
       ok(H(m1) !== H(V.mainId(RB, rp)) && H(m1) !== H(V.mainId(RA, 'other.com')), 'main id per seed and site');
       ok(H(V.mainId(RA, 'ab.c')) !== H(V.mainId(RA, 'a.bc')), 'site names length-prefixed');
@@ -79,7 +79,7 @@ cat >> "$T" <<'JS'
       ok(H(K.v3.slotId(key, rp, 1)) === H(O.v3.slotId(key, rp, 1)) && H(K.v3.pub(key, rp, { t: 'slot', n: 1 }).x) === H(O.v3.pub(key, rp, { t: 'slot', n: 1 }).x), 'v3 id + key unchanged');
       /* pk4Sign: K is the master */
       var S = window.pk4SignT, DS = window.DS, aad2 = new Uint8Array(37); aad2.set(sha(te.encode(rp))); aad2[32] = 0x1d;
-      function setDS(o) { Object.keys(DS).forEach(function (k) { delete DS[k]; }); Object.assign(DS, { pkRp: rp, pk4R: V.root(seedA), R: { from: 'acct' }, pkAd: aad2, pkCdh: sha(te.encode('c')) }, o); }
+      function setDS(o) { Object.keys(DS).forEach(function (k) { delete DS[k]; }); Object.assign(DS, { pkRp: rp, pk4R: V.root(seedA), pk4Sid: sid, R: { from: 'acct' }, pkAd: aad2, pkCdh: sha(te.encode('c')) }, o); }
       setDS({ pk4: { op: 'create', kind: 'main', ex: [], known: [], uid: uid, name: 'one' } });
       var c1 = S(key, { op: 'create' }); ok(c1.type === 'main' && c1.v === 4 && c1.seedId === sid && H(U(c1.credId)) === H(m1), 'create: main passkey of the seed, seedId sent');
       setDS({ pk4: { op: 'create', kind: 'main', ex: [], known: [c1.credId], uid: uid, name: 'two' } });

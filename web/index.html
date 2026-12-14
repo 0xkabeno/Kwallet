@@ -24567,10 +24567,9 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     var d = FastCore.derive(ctx, r.index | 0, true);
     /* v3.99.49: + the seed's standard NIP-06 Nostr key at the same address number (m/44'/1237'/<index>'/0/0) */
     var nk = FastCore.nostrKey(getBip39SeedHex(mn, pp), r.index | 0);
-    var pr4 = KwPasskey.v4.root(getBip39SeedHex(mn, pp)), pkSeed = KwPasskey.v4.seedId(pr4); pr4.fill(0); pr4 = null;   /* v3.99.58: the seed's public passkey ID */
     sc = null; mn = '';
     if (String(d.address) !== String(r.addrs.icp) || !d.privateKey) throw new Error('The seed no longer derives ' + short(r.addrs.icp) + '.');
-    var vk = KwPasskey.vault(d.privateKey), slot = String(r.sid) + '.' + (r.index | 0), out = { eng: 1, slot: slot, vaultIdPk: vk.vaultIdPk, pkSeed: pkSeed, pkV: 4 };
+    var vk = KwPasskey.vault(d.privateKey), slot = String(r.sid) + '.' + (r.index | 0), out = { eng: 1, slot: slot, vaultIdPk: vk.vaultIdPk, pkV: 4 };   /* v3.99.58: pkV = this Kwallet makes v4 passkeys */
     var kept = false;
     try { kept = KwSign.engineKeep(slot, vk.vaultMaster, vk.vaultIdSk, String(nk.sk || '')) === true; } catch (e) { kept = false; }
     vk.vaultMaster = ''; vk.vaultIdSk = ''; vk = null;
@@ -27123,11 +27122,10 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
        main  (one per seed per site): ID = HKDF(L, 'kw-pk4/main/id', 160 bytes), key and PRF from L. Username-less with no index.
        extra (any number, sealed):    ID = nonce(16) | sealed(128) | tag(16), holds user.id + name + time (version byte 4),
                                        key and PRF from L + nonce, so two accounts on one site never share a key.
-       Seed ID (public, routing only): HMAC(R, 'kw-pk4/seed-id'), 10 digits as 1234-5678-90. Nothing is stored anywhere. */
+       Routing uses Kwallet's existing seed ID (the 10 digits TextAuth already shows, 1234-5678-90). Nothing is stored anywhere. */
     var S4 = te.encode('kw-pk4');
     function root4(seedHex) { var sb = unhex(String(seedHex).replace(/^0x/i, '')); if (sb.length < 16) throw new Error('bad seed'); var r = hmac(te.encode('kwallet/passkey/v4/root'), sb); sb.fill(0); return r; }
     function site4(R, rpId) { return hmac(R, cat([te.encode('site|'), lp3(rpId)])); }
-    function seedId4(R) { var h = hmac(R, te.encode('kw-pk4/seed-id')), n = 0n; for (var i = 0; i < 8; i++) n = (n << 8n) | BigInt(h[i]); var t = (n % 10000000000n).toString(); while (t.length < 10) t = '0' + t; return t.slice(0, 4) + '-' + t.slice(4, 8) + '-' + t.slice(8); }
     function red4(b) { var d = md(bn(b), N - 1n) + 1n; b.fill(0); return d; }
     function mainId4(L) { return hkdf(L, S4, te.encode('kw-pk4/main/id'), PK2_LEN); }
     function mac4(L, nonce, ct) { return hmac(hkdf(L, cat([S4, nonce]), te.encode('kw-pk4/extra/mac'), 32), cat([nonce, ct])).slice(0, 16); }
@@ -27186,7 +27184,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       var o = salts.map(function (sl) { return b64u(hmac(cr, sl)); }); cr.fill(0);
       return o;
     }
-    return { make: make, assert: assert, ids: ids, coseOf: coseOf, idxOf: idxOf, unhex: unhex, hex: hex, keyHex: keyHex, coseD: coseD, idD: idD, assertD: assertD, makeH: makeH, assertH: assertH, prfH: prfH, vault: vault, ub64: ub64, b64u: b64u, v2: { LEN: PK2_LEN, slotId: slotId2, seal: sealName2, open: openId2, make: makeH2, assert: assertH2, prf: prfH2, pub: pub2 }, v3: { LEN: PK2_LEN, slotId: slotId3, seal: seal3, open: open3, make: makeH3, assert: assertH3, prf: prfH3, pub: pub3 }, v4: { LEN: PK2_LEN, root: root4, seedId: seedId4, mainId: idOf4, seal: seal4, open: open4, make: makeH4, assert: assertH4, prf: prfH4, pub: pub4 }, find: find, _t: { pub: pub, sign: sign, verify: verify, keyOf: keyOf, sha: sha, hkdf: hkdf } };
+    return { make: make, assert: assert, ids: ids, coseOf: coseOf, idxOf: idxOf, unhex: unhex, hex: hex, keyHex: keyHex, coseD: coseD, idD: idD, assertD: assertD, makeH: makeH, assertH: assertH, prfH: prfH, vault: vault, ub64: ub64, b64u: b64u, v2: { LEN: PK2_LEN, slotId: slotId2, seal: sealName2, open: openId2, make: makeH2, assert: assertH2, prf: prfH2, pub: pub2 }, v3: { LEN: PK2_LEN, slotId: slotId3, seal: seal3, open: open3, make: makeH3, assert: assertH3, prf: prfH3, pub: pub3 }, v4: { LEN: PK2_LEN, root: root4, mainId: idOf4, seal: seal4, open: open4, make: makeH4, assert: assertH4, prf: prfH4, pub: pub4 }, find: find, _t: { pub: pub, sign: sign, verify: verify, keyOf: keyOf, sha: sha, hkdf: hkdf } };
   })();
   try { window.KwPasskey = KwPasskey; } catch (e) {}
   var PK_N = 20;   /* v3.99.12: passkeys #1..#20 of each relying party are looked up on II */
@@ -27247,7 +27245,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
   /* v3.99.58: TextAuth v4 passkeys (audit 4.4 / 4.5). R = the seed's passkey root (DS.pk4R, from the unlocked seed, cleared right after).
      create: M1 first (a listed ID this seed already made -> refuse), then the main passkey or a sealed extra.
      get: each candidate ID is matched against this seed (main, sealed extra), 21-byte v1 IDs keep signing with the paired key.
-     Every answer names the seed (seedId) so TextAuth files the passkey under it. Nothing is stored. */
+     Every answer names the seed (seedId = Kwallet's 10-digit seed ID) so TextAuth files the passkey under it. Nothing is stored. */
   function pk4Sign(pk, P) {
     var K = KwPasskey, V = K.v4, rp = DS.pkRp, R4 = DS.pk4R, r = null, use = null;
     if (!R4) throw new Error('Kwallet could not open this seed for passkeys.');
@@ -27276,7 +27274,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       }
       if (!r) throw new Error('This passkey is not from this seed. Pair TextAuth with the seed that made it, then try again.');
     }
-    r.v = r.type === 'slot' ? 1 : 4; r.kind = r.type; r.seedId = V.seedId(R4); r._use = use; return r;
+    r.v = r.type === 'slot' ? 1 : 4; r.kind = r.type; r.seedId = /^\d{10}$/.test(String(DS.pk4Sid || '')) ? String(DS.pk4Sid) : ''; r._use = use; return r;
   }
   function p17Sign(m, pk, P, from) {
     var D = KwD17, r;
@@ -27956,7 +27954,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       } else if (P17M[m]) {
         var pk17 = deriveKey(sec, DS.c);
         if (m === 'pk_passkey' && kwCaller() === KCM) { try { DS.pkKeys = await kcmKeys(sec, pk17); } catch (e) { DS.pkKeys = [{ from: String(R.from), key: pk17 }]; } }   /* v3.99.54 (audit P1) */
-        if (m === 'pk_passkey' && kwCaller() !== KCM && DS.pk4) { var mn4 = String(sec.m || '').trim().toLowerCase().split(/\s+/).join(' '); DS.pk4R = KwPasskey.v4.root(getBip39SeedHex(mn4, sec.p || '')); mn4 = ''; }   /* v3.99.58: v4 root from the BIP-39 seed */
+        if (m === 'pk_passkey' && kwCaller() !== KCM && DS.pk4) { var mn4 = String(sec.m || '').trim().toLowerCase().split(/\s+/).join(' '); DS.pk4R = KwPasskey.v4.root(getBip39SeedHex(mn4, sec.p || '')); mn4 = ''; DS.pk4Sid = ''; try { var rc4 = DS.rec || {}; DS.pk4Sid = String(rc4.sid || (typeof pubList === 'function' ? ((pubList().filter(function (x) { return x.id === rc4.id; })[0] || {}).sid) : '') || ''); } catch (e) {} }   /* v3.99.58: v4 root from the BIP-39 seed */
         sec = null;
         try { out.result = p17Sign(m, pk17, P, R.from); } finally { pk17 = null; ADAX = null; DS.pkKeys = null; if (DS.pk4R) { try { DS.pk4R.fill(0); } catch (e) {} DS.pk4R = null; } }
         if (m === 'pk_passkey') { sec = null; return success(Object.assign({ status: 'ok', method: m, op: P.op }, out.result), P.op === 'create' ? 'Passkey created' : 'Signed in'); }
