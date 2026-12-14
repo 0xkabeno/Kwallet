@@ -4794,7 +4794,7 @@ window.KwArgon2 = (function () {
     }
     al = w[a]; ah = w[a + 1]; bl = w[b]; bh = w[b + 1]; cl = w[c]; ch = w[c + 1]; dl = w[d]; dh = w[d + 1];
     fbl(al, ah, bl, bh); al = lo; ah = hi;
-    x = dl ^ al; y = dh ^ ah; dl = y; dh = x;                                            // rotr 32
+    x = dl ^ al; y = dh ^ ah; dl = y >>> 0; dh = x >>> 0;                                // rotr 32 (unsigned: the next add reads its carry)
     fbl(cl, ch, dl, dh); cl = lo; ch = hi;
     x = bl ^ cl; y = bh ^ ch; bl = ((x >>> 24) | (y << 8)) >>> 0; bh = ((y >>> 24) | (x << 8)) >>> 0;   // rotr 24
     fbl(al, ah, bl, bh); al = lo; ah = hi;
