@@ -110,17 +110,17 @@ class KwCredActivity : SignActivity() {
     }
 
     /**
-     * The browser's origin as Android hands it over. androidx only returns it for an app on a given list, so the list is
-     * made of the caller itself (its package and the certificates the system read): every browser is served, and the origin
-     * still belongs to the app the system says is calling. A caller with no origin is an app.
+     * v3.99.58 (audit C1): the browser's origin as Android hands it over, checked against a FIXED list of browsers shipped in the
+     * APK (assets/privileged_browsers.json: Google's Credential Manager list, package + certificate SHA-256). The list is never
+     * built from the request. Any caller not on it is an app: android:apk-key-hash, and Kwallet builds the clientData itself (C2).
      */
+    private fun allowlist(): String = try { assets.open("privileged_browsers.json").bufferedReader().use { it.readText() } } catch (_: Exception) { "" }
+
     private fun caller(info: CallingAppInfo): Caller {
         val cs = certs(info)
         if (cs.isEmpty()) throw Fail("security", "Could not read the calling app's signing certificate")
-        val sigs = JSONArray()
-        cs.forEach { c -> sigs.put(JSONObject().put("build", "release").put("cert_fingerprint_sha256", sha256(c).joinToString(":") { "%02X".format(it) })) }
-        val list = JSONObject().put("apps", JSONArray().put(JSONObject().put("type", "android")
-            .put("info", JSONObject().put("package_name", info.packageName).put("signatures", sigs)))).toString()
+        val list = allowlist()
+        if (list.isEmpty()) throw Fail("security", "Kwallet's browser list is missing")
         val web = try { info.getOrigin(list) } catch (_: Exception) { null }
         if (!web.isNullOrEmpty()) return Caller(web.trimEnd('/'), false, info.packageName)
         return Caller("android:apk-key-hash:" + b64u(sha256(cs[0])), true, info.packageName)
@@ -212,8 +212,10 @@ class KwCredActivity : SignActivity() {
         val algs = rj.optJSONArray("pubKeyCredParams")
         if (algs != null && algs.length() > 0 && (0 until algs.length()).none { algs.optJSONObject(it)?.optInt("alg") == -7 })
             throw Fail("notallowed", "Only ES256 (-7) passkeys are supported")
-        cdj = if (cr.clientDataHash == null) clientData("webauthn.create", challenge, c) else null
-        val cdh = cr.clientDataHash ?: sha256(cdj!!)
+        /* v3.99.58 (audit C2): a caller's clientDataHash is used only from a listed browser that gave an origin */
+        val cHash = if (c.native) null else cr.clientDataHash
+        cdj = if (cHash == null) clientData("webauthn.create", challenge, c) else null
+        val cdh = cHash ?: sha256(cdj!!)
         val userName = user.optString("name", "")
         val sel = rj.optJSONObject("authenticatorSelection") ?: JSONObject()
         val ext = rj.optJSONObject("extensions")
@@ -282,8 +284,9 @@ class KwCredActivity : SignActivity() {
         val c = caller(preq.callingAppInfo)
         rpId = checkRp(c, rj.optString("rpId", "").ifEmpty { intent.getStringExtra(KwCredService.EXTRA_RP_ID) ?: "" })
         val challenge = rj.optString("challenge", "").ifEmpty { throw Fail("unknown", "Missing challenge") }
-        cdj = if (opt.clientDataHash == null) clientData("webauthn.get", challenge, c) else null
-        val cdh = opt.clientDataHash ?: sha256(cdj!!)
+        val gHash = if (c.native) null else opt.clientDataHash   /* v3.99.58 (audit C2) */
+        cdj = if (gHash == null) clientData("webauthn.get", challenge, c) else null
+        val cdh = gHash ?: sha256(cdj!!)
         allow = idList(rj.optJSONArray("allowCredentials"))
         askedId = intent.getStringExtra(KwCredService.EXTRA_CRED_ID)?.trimEnd('=')
         val id = askedId

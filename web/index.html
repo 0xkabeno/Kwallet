@@ -13179,7 +13179,7 @@ let currentNetwork = 'eth';
 let currentMnemonic = '';
 let currentSeedType = 'bip39'; // 'bip39' | 'xmr' | 'poly'
 let currentPassphrase = ''; // optional BIP39 passphrase ("25th word"); '' = standard wallet
-const APP_VERSION = '3.99.57';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
+const APP_VERSION = '3.99.58';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
 const APP_BUILD = '2026-10-15';
 let derivedRows = [];
 let copiedState = {};
@@ -24566,9 +24566,11 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     var ctx = FastCore.makeCtx({ net: 'icp', pathTpl: DEFAULT_PATH.icp, seedHex: getBip39SeedHex(mn, pp), adaEnt: null, pass: pp, seedType: 'bip39' });
     var d = FastCore.derive(ctx, r.index | 0, true);
     /* v3.99.49: + the seed's standard NIP-06 Nostr key at the same address number (m/44'/1237'/<index>'/0/0) */
-    var nk = FastCore.nostrKey(getBip39SeedHex(mn, pp), r.index | 0); sc = null; mn = '';
+    var nk = FastCore.nostrKey(getBip39SeedHex(mn, pp), r.index | 0);
+    var pr4 = KwPasskey.v4.root(getBip39SeedHex(mn, pp)), pkSeed = KwPasskey.v4.seedId(pr4); pr4.fill(0); pr4 = null;   /* v3.99.58: the seed's public passkey ID */
+    sc = null; mn = '';
     if (String(d.address) !== String(r.addrs.icp) || !d.privateKey) throw new Error('The seed no longer derives ' + short(r.addrs.icp) + '.');
-    var vk = KwPasskey.vault(d.privateKey), slot = String(r.sid) + '.' + (r.index | 0), out = { eng: 1, slot: slot, vaultIdPk: vk.vaultIdPk };
+    var vk = KwPasskey.vault(d.privateKey), slot = String(r.sid) + '.' + (r.index | 0), out = { eng: 1, slot: slot, vaultIdPk: vk.vaultIdPk, pkSeed: pkSeed, pkV: 4 };
     var kept = false;
     try { kept = KwSign.engineKeep(slot, vk.vaultMaster, vk.vaultIdSk, String(nk.sk || '')) === true; } catch (e) { kept = false; }
     vk.vaultMaster = ''; vk.vaultIdSk = ''; vk = null;
@@ -26138,7 +26140,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       if (!rm2.err) { var T2 = rm2.T; delete T2.jito; if (c === 'sol' && !(DS.view.cbL >= 0)) delete T2.cul; R.cfTxt = T2; DS.level = 'custom'; DS.tier = null; DS.man = fm2; DS.manSaved = true; cfParse(); if (R.cf && R.cf.bad) { DS.level = lv1; delete R.cfTxt; R.cf = null; DS.man = null; DS.manSaved = false; } } else DS.manWarn = String(rm2.err || '');
     } catch (e) {} }
     lastFeed = Date.now(); DS.total = Math.max(1000, R.expires - Date.now());
-    pairSeen(R, c, inf, rec);   /* pk39 B28 (dApp) */
+    if (!PKM[m]) pairSeen(R, c, inf, rec);   /* pk39 B28 (dApp); v3.99.58 (audit M4): passkey requests leave no counter or time stamp */
     mount(); dappDraw(); arm(800);
     setInterval(tickLive, 1000); setInterval(tickExp, 250);
     /* v3.99.22: reading identity names is read-only (each passkey signs one identity_info, nothing moves or changes): it runs with no sheet */
@@ -26302,7 +26304,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       else if (!isApp) return 'The passkey request could not be read.';
       var cdh = KwPasskey.ub64(P.clientDataHash); if (!cdh || cdh.length !== 32) return 'The passkey request could not be read.';
       var cpg = String(P.callerPkg || '').slice(0, 128); if (cpg && !/^[A-Za-z0-9_.]+$/.test(cpg)) cpg = '';
-      DS.pkRp = rp; DS.pkOrigin = po; DS.pkApp = isApp ? (cpg || 'Android app') : ''; DS.pkCdh = cdh; DS.pkOp = P.op; DS.site = rp;
+      DS.pkRp = rp; DS.pkOrigin = po; DS.pkApp = isApp ? (cpg || 'Android app') : ''; DS.pkCdh = cdh; DS.pkOp = P.op; DS.site = rp; DS.pk4 = null; DS.pk4R = null;
       /* v3.99.45: PRF salts (32 bytes each, first and optional second): the default pair, and pairs for given credential IDs */
       var prfS = function (o) { if (!o || typeof o !== 'object') return null; var a = KwPasskey.ub64(o.first); if (!a || a.length !== 32) return null; var out = [a]; if (o.second != null && o.second !== '') { var b = KwPasskey.ub64(o.second); if (!b || b.length !== 32) return null; out.push(b); } return out; };
       DS.pkPrf = prfS(P.prf); DS.pkPrfBy = {};
@@ -26314,10 +26316,10 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
         (Array.isArray(P.usedSlots) ? P.usedSlots : []).forEach(function (i) { if ((i | 0) === +i && i >= 1 && i <= PK_N) used[i] = 1; });
         slots(P.exclude).forEach(function (x) { used[x.i] = 1; });
         /* v3.99.53: Kwallet's own provider makes v2 passkeys: a slot (username-less) unless the site says it wants no username-less one */
-        var k2 = kwCaller() === KCM, nm2 = k2 && String(P.rk || '') === 'discouraged';
+        var k2 = kwCaller() === KCM, nm2 = k2 && String(P.rk || '') === 'discouraged', v4 = !k2 && +P.v === 4;   /* v3.99.58: TextAuth asks for v4 (per seed) */
         if (k2) (Array.isArray(P.exclude) ? P.exclude : []).forEach(function (h) { var u = KwPasskey.ub64(h), o = u && u.length === KwPasskey.v2.LEN ? KwPasskey.v2.open(R.from, rp, u) : null; if (o && o.t === 'slot') used[o.n] = 1; });
         var sl = 0; for (var si = 1; si <= PK_N; si++) if (!used[si]) { sl = si; break; }
-        if (!sl && !nm2 && !k2) return 'All ' + PK_N + ' passkeys of this seed for ' + esc(rp) + ' are in use. Delete one in TextAuth first.';
+        if (!sl && !nm2 && !k2 && !v4) return 'All ' + PK_N + ' passkeys of this seed for ' + esc(rp) + ' are in use. Delete one in TextAuth first.';
         var uid = KwPasskey.ub64(P.userId);
         DS.pkSlot = sl; DS.pkUser = { id: uid && uid.length <= 64 ? P.userId : '', name: clean(P.userName, 128), disp: clean(P.userDisplayName, 128) }; DS.pkRpName = clean(P.rpName, 64);
         DS.pk2 = null; DS.pkWhen = '';
@@ -26326,6 +26328,9 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
         /* v3.99.54 (audit P2): Kwallet's own provider makes v3 passkeys. Their IDs are sealed with a secret from the seed, so
            the ID and the free number are worked out after the unlock, at Confirm (kcmPk). Nothing is stored. */
         if (k2) { DS.pk2 = { t: nm2 ? 'name' : 'slot', v: 3, pend: true, ex: (Array.isArray(P.exclude) ? P.exclude : []).slice(0, 64), uid: uid && uid.length <= 64 ? uid : new Uint8Array(0), name: DS.pkUser.name || DS.pkUser.disp }; DS.pkSlot = 0; }
+        /* v3.99.58 (audit 4.4): v4 for TextAuth: the main passkey of this seed for the site, or a sealed extra when the site asks for
+           no username-less passkey or TextAuth says this site already has one (another account). Worked out at Confirm (pk4Sign). */
+        if (v4) { DS.pk4 = { op: 'create', kind: (String(P.rk || '') === 'discouraged' || P.extra === true) ? 'extra' : 'main', ex: (Array.isArray(P.exclude) ? P.exclude : []).slice(0, 64), known: (Array.isArray(P.known) ? P.known : []).slice(0, 64), uid: uid && uid.length <= 64 ? uid : new Uint8Array(0), name: DS.pkUser.name || DS.pkUser.disp }; DS.pkSlot = 0; DS.pk2 = null; }
         DS.view = { title: 'Create passkey' };
       } else if (P.op === 'get') {
         var ad = KwPasskey.ub64(P.authData);
@@ -26336,7 +26341,10 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
         /* v3.99.54: v2 IDs open here with any paired account (P1); v3 IDs are sealed with a seed secret, so they open after the
            unlock at Confirm (kcmPk), where every paired account is tried. Each v3 candidate waits here as { pend: true }. */
         var k2g = kwCaller() === KCM, accts = k2g ? kcmAccts() : [], ids2 = function (a) { var out = []; (Array.isArray(a) ? a : []).slice(0, 64).forEach(function (h) { var u = KwPasskey.ub64(h); if (!u) return; if (u.length === 21) { var i1 = KwPasskey.idxOf(u); if (i1 >= 1 && i1 <= PK_N) out.push({ i: i1, c: u }); } else if (u.length === KwPasskey.v2.LEN) { var o = null; for (var ai = 0; ai < accts.length && !o; ai++) o = KwPasskey.v2.open(accts[ai].addrs.icp, rp, u); if (!o && !accts.length) o = KwPasskey.v2.open(R.from, rp, u); out.push(o ? { i: o.t === 'slot' ? o.n : 0, c: u, w: o } : { i: 0, c: u, pend: true }); } }); return out; };
-        if (P.credId != null && P.credId !== '') { tr = k2g ? ids2([P.credId]) : slots([P.credId]); if (!tr.length) return k2g ? 'This passkey is not from this seed.' : 'This passkey is not from Kwallet.'; }
+        /* v3.99.58: v4 (TextAuth): 160-byte IDs open after the unlock (pk4Sign); 21-byte v1 IDs still sign; no ID at all = the main passkey */
+        var v4g = !k2g && +P.v === 4, ids4 = function (a) { var out = []; (Array.isArray(a) ? a : []).slice(0, 64).forEach(function (h) { var u = KwPasskey.ub64(h); if (!u) return; if (u.length === 21) { var i1 = KwPasskey.idxOf(u); if (i1 >= 1 && i1 <= PK_N) out.push({ i: i1, c: u }); } else if (u.length === KwPasskey.v4.LEN) out.push({ i: 0, c: u, pend: true }); }); return out; };
+        if (v4g) { DS.pk4 = { op: 'get' }; if (P.credId != null && P.credId !== '') tr = ids4([P.credId]); else if (Array.isArray(P.allow) && P.allow.length) tr = ids4(P.allow); else tr = [{ i: 0, c: null, main: true, pend: true }]; if (!tr.length) return 'The site asked for a passkey that is not in Kwallet.'; }
+        else if (P.credId != null && P.credId !== '') { tr = k2g ? ids2([P.credId]) : slots([P.credId]); if (!tr.length) return k2g ? 'This passkey is not from this seed.' : 'This passkey is not from Kwallet.'; }
         else if (Array.isArray(P.allow) && P.allow.length) { tr = k2g ? ids2(P.allow) : slots(P.allow); if (!tr.length) return 'The site asked for a passkey that is not in Kwallet.'; }
         else if ((P.slot | 0) === +P.slot && P.slot >= 1 && P.slot <= PK_N) tr = k2g ? [{ i: +P.slot, c: null, less: true }] : [{ i: +P.slot, c: null }];   /* v3.99.54: username-less: the number is picked on this sheet (+ / -) */
         else return 'The passkey request names no passkey.';
@@ -26563,7 +26571,8 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       var un = DS.pkUser || {}, who = un.disp || un.name || '';
       /* v3.99.43: the passkey row names the passkey (the site's user.name, else displayName, as TextAuth saved it) + its slot */
       var pkn = un.name || un.disp || '';
-      var pkTag = DS.pk2 && DS.pk2.pend ? (DS.pk2.t === 'name' ? 'Signs in by name' : 'Next free number')   /* v3.99.54: v3, worked out at Confirm */
+      var pkTag = DS.pk4 ? (DS.pk4.op === 'create' ? (DS.pk4.kind === 'extra' ? 'Another account \u00b7 sealed' : 'Main passkey of this seed') : 'Shown after you confirm')   /* v3.99.58 */
+        : DS.pk2 && DS.pk2.pend ? (DS.pk2.t === 'name' ? 'Signs in by name' : 'Next free number')   /* v3.99.54: v3, worked out at Confirm */
         : DS.pkLess ? '#' + DS.pkNum + (DS.pkOld ? ' \u00b7 made with 3.99.53' : '')
         : DS.pkHid ? 'Shown after you confirm'
         : DS.pk2 && DS.pk2.t === 'name' ? (DS.pkWhen ? esc(DS.pkWhen) : 'Signs in by name') : '#' + DS.pkSlot;   /* v3.99.53 */
@@ -27108,7 +27117,76 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       }
       return null;
     }
-    return { make: make, assert: assert, ids: ids, coseOf: coseOf, idxOf: idxOf, unhex: unhex, hex: hex, keyHex: keyHex, coseD: coseD, idD: idD, assertD: assertD, makeH: makeH, assertH: assertH, prfH: prfH, vault: vault, ub64: ub64, b64u: b64u, v2: { LEN: PK2_LEN, slotId: slotId2, seal: sealName2, open: openId2, make: makeH2, assert: assertH2, prf: prfH2, pub: pub2 }, v3: { LEN: PK2_LEN, slotId: slotId3, seal: seal3, open: open3, make: makeH3, assert: assertH3, prf: prfH3, pub: pub3 }, find: find, _t: { pub: pub, sign: sign, verify: verify, keyOf: keyOf, sha: sha, hkdf: hkdf } };
+    /* ---------- v3.99.58: 0-byte passkeys v4 (audit section 4): one root per SEED, no address number ----------
+         S = the BIP-39 seed (64 bytes: words + passphrase), R = HMAC-SHA256(key 'kwallet/passkey/v4/root', S)
+         L = HMAC-SHA256(R, 'site|' || len(rpId) || '|' || rpId)
+       main  (one per seed per site): ID = HKDF(L, 'kw-pk4/main/id', 160 bytes), key and PRF from L. Username-less with no index.
+       extra (any number, sealed):    ID = nonce(16) | sealed(128) | tag(16), holds user.id + name + time (version byte 4),
+                                       key and PRF from L + nonce, so two accounts on one site never share a key.
+       Seed ID (public, routing only): HMAC(R, 'kw-pk4/seed-id'), 10 digits as 1234-5678-90. Nothing is stored anywhere. */
+    var S4 = te.encode('kw-pk4');
+    function root4(seedHex) { var sb = unhex(String(seedHex).replace(/^0x/i, '')); if (sb.length < 16) throw new Error('bad seed'); var r = hmac(te.encode('kwallet/passkey/v4/root'), sb); sb.fill(0); return r; }
+    function site4(R, rpId) { return hmac(R, cat([te.encode('site|'), lp3(rpId)])); }
+    function seedId4(R) { var h = hmac(R, te.encode('kw-pk4/seed-id')), n = 0n; for (var i = 0; i < 8; i++) n = (n << 8n) | BigInt(h[i]); var t = (n % 10000000000n).toString(); while (t.length < 10) t = '0' + t; return t.slice(0, 4) + '-' + t.slice(4, 8) + '-' + t.slice(8); }
+    function red4(b) { var d = md(bn(b), N - 1n) + 1n; b.fill(0); return d; }
+    function mainId4(L) { return hkdf(L, S4, te.encode('kw-pk4/main/id'), PK2_LEN); }
+    function mac4(L, nonce, ct) { return hmac(hkdf(L, cat([S4, nonce]), te.encode('kw-pk4/extra/mac'), 32), cat([nonce, ct])).slice(0, 16); }
+    function seal4(R, rpId, o) {
+      var L = site4(R, rpId), nonce = o.nonce || crypto.getRandomValues(new Uint8Array(16));
+      var uid = o.uid || new Uint8Array(0); if (uid.length > 64) throw new Error('user id too long');
+      var nm = cut(te.encode(String(o.name || '')), 55), t = Math.max(0, Math.floor(+o.time || Date.now()));
+      var pt = new Uint8Array(128); pt[0] = 4;
+      for (var i = 6; i >= 1; i--) { pt[i] = t % 256; t = Math.floor(t / 256); }
+      pt[7] = uid.length; pt.set(uid, 8); pt[72] = nm.length; pt.set(nm, 73);
+      var ks = hkdf(L, cat([S4, nonce]), te.encode('kw-pk4/extra/enc'), 128), ct = new Uint8Array(128);
+      for (var j = 0; j < 128; j++) ct[j] = pt[j] ^ ks[j];
+      pt.fill(0); ks.fill(0);
+      var id = cat([nonce, ct, mac4(L, nonce, ct)]); L.fill(0); return id;
+    }
+    /* { t: 'main' } | { t: 'extra', nonce, uid, name, time } | null (not this seed's, or changed) */
+    function open4(R, rpId, id) {
+      if (!id || id.length !== PK2_LEN) return null;
+      var L = site4(R, rpId), out = null;
+      if (eq(mainId4(L), id)) out = { t: 'main' };
+      else {
+        var nonce = id.slice(0, 16), ct = id.slice(16, 144);
+        if (eq(mac4(L, nonce, ct), id.slice(144))) {
+          var ks = hkdf(L, cat([S4, nonce]), te.encode('kw-pk4/extra/enc'), 128), pt = new Uint8Array(128);
+          for (var j = 0; j < 128; j++) pt[j] = ct[j] ^ ks[j];
+          if (pt[0] === 4 && pt[7] <= 64 && pt[72] <= 55) {
+            var t = 0; for (var i = 1; i <= 6; i++) t = t * 256 + pt[i];
+            out = { t: 'extra', nonce: nonce, uid: pt.slice(8, 8 + pt[7]), name: new TextDecoder().decode(pt.slice(73, 73 + pt[72])), time: t };
+          }
+          pt.fill(0); ks.fill(0);
+        }
+      }
+      L.fill(0); return out;
+    }
+    function key4(R, rpId, w) {
+      var L = site4(R, rpId), b = w.t === 'main' ? hkdf(L, S4, te.encode('kw-pk4/main/key'), 48) : hkdf(L, cat([S4, w.nonce]), te.encode('kw-pk4/extra/key'), 48);
+      L.fill(0); return red4(b);
+    }
+    function idOf4(R, rpId) { var L = site4(R, rpId), id = mainId4(L); L.fill(0); return id; }
+    function pub4(R, rpId, w) { var d = key4(R, rpId, w), q = pub(d); d = 0n; return q; }
+    function makeH4(o) {
+      var d = key4(o.R, o.rpId, o.w), q = pub(d), cred = o.w.t === 'main' ? idOf4(o.R, o.rpId) : o.cred; d = 0n;
+      if (!cred || cred.length !== PK2_LEN) throw new Error('bad credential id');
+      var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex(kwPkAaguid()), new Uint8Array([0, cred.length]), cred, cose(q)]);
+      var att = cat([new Uint8Array([0xa3]), cbText('fmt'), cbText('none'), cbText('attStmt'), new Uint8Array([0xa0]), cbText('authData'), cbBytes(ad)]);
+      return { credId: b64u(cred), x: b64u(q.x), y: b64u(q.y), publicKey: b64u(spki(q)), cose: b64u(cose(q)), authData: b64u(ad), attestationObject: b64u(att) };
+    }
+    function assertH4(o) {
+      if (!o.authData || o.authData.length !== 37 || hex(o.authData.slice(0, 32)) !== hex(sha(te.encode(o.rpId))) || !o.cdh || o.cdh.length !== 32) throw new Error('Bad passkey request');
+      var cred = o.w.t === 'main' ? idOf4(o.R, o.rpId) : o.cred;
+      var d = key4(o.R, o.rpId, o.w), sg = sign(d, sha(cat([o.authData, o.cdh]))); d = 0n;
+      return { credId: b64u(cred), authData: b64u(o.authData), sig: b64u(sg) };
+    }
+    function prfH4(R, rpId, w, salts) {
+      var L = site4(R, rpId), cr = w.t === 'main' ? hkdf(L, S4, te.encode('kw-pk4/main/prf'), 32) : hkdf(L, cat([S4, w.nonce]), te.encode('kw-pk4/extra/prf'), 32); L.fill(0);
+      var o = salts.map(function (sl) { return b64u(hmac(cr, sl)); }); cr.fill(0);
+      return o;
+    }
+    return { make: make, assert: assert, ids: ids, coseOf: coseOf, idxOf: idxOf, unhex: unhex, hex: hex, keyHex: keyHex, coseD: coseD, idD: idD, assertD: assertD, makeH: makeH, assertH: assertH, prfH: prfH, vault: vault, ub64: ub64, b64u: b64u, v2: { LEN: PK2_LEN, slotId: slotId2, seal: sealName2, open: openId2, make: makeH2, assert: assertH2, prf: prfH2, pub: pub2 }, v3: { LEN: PK2_LEN, slotId: slotId3, seal: seal3, open: open3, make: makeH3, assert: assertH3, prf: prfH3, pub: pub3 }, v4: { LEN: PK2_LEN, root: root4, seedId: seedId4, mainId: idOf4, seal: seal4, open: open4, make: makeH4, assert: assertH4, prf: prfH4, pub: pub4 }, find: find, _t: { pub: pub, sign: sign, verify: verify, keyOf: keyOf, sha: sha, hkdf: hkdf } };
   })();
   try { window.KwPasskey = KwPasskey; } catch (e) {}
   var PK_N = 20;   /* v3.99.12: passkeys #1..#20 of each relying party are looked up on II */
@@ -27165,6 +27243,40 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       }
     }
     r._use = use; return r;
+  }
+  /* v3.99.58: TextAuth v4 passkeys (audit 4.4 / 4.5). R = the seed's passkey root (DS.pk4R, from the unlocked seed, cleared right after).
+     create: M1 first (a listed ID this seed already made -> refuse), then the main passkey or a sealed extra.
+     get: each candidate ID is matched against this seed (main, sealed extra), 21-byte v1 IDs keep signing with the paired key.
+     Every answer names the seed (seedId) so TextAuth files the passkey under it. Nothing is stored. */
+  function pk4Sign(pk, P) {
+    var K = KwPasskey, V = K.v4, rp = DS.pkRp, R4 = DS.pk4R, r = null, use = null;
+    if (!R4) throw new Error('Kwallet could not open this seed for passkeys.');
+    var mine = [{ from: String(DS.R.from), key: pk }];
+    if (P.op === 'create') {
+      (DS.pk4.ex || []).forEach(function (h) { var u = K.ub64(h); if (!u) return; if ((u.length === V.LEN && V.open(R4, rp, u)) || K.find(mine, rp, u)) throw new Error('InvalidStateError: this account already has a passkey from this seed.'); });
+      /* K decides main or extra: TextAuth sends the IDs it holds for this site (known); if one is this seed's main passkey, another account gets a sealed extra */
+      var hasMain = (DS.pk4.known || []).some(function (h) { var u = K.ub64(h), o = u && u.length === V.LEN ? V.open(R4, rp, u) : null; return !!(o && o.t === 'main'); });
+      var w = { t: 'main' }, cred = null;
+      if (DS.pk4.kind === 'extra' || hasMain) { cred = V.seal(R4, rp, { uid: DS.pk4.uid, name: DS.pk4.name, time: Date.now() }); w = { t: 'extra', nonce: cred.slice(0, 16) }; }
+      r = V.make({ R: R4, rpId: rp, w: w, cred: cred, uv: P.uv !== false }); r.slot = 0; r.type = w.t; use = { v: 4, w: w };
+    } else {
+      var tr = DS.pkTry || [];
+      for (var i = 0; i < tr.length && !r; i++) {
+        var t = tr[i];
+        if (t.main || (t.c && t.c.length === V.LEN)) {
+          var o = t.main ? { t: 'main' } : V.open(R4, rp, t.c); if (!o) continue;
+          var w2 = o.t === 'main' ? { t: 'main' } : { t: 'extra', nonce: o.nonce };
+          r = V.assert({ R: R4, rpId: rp, w: w2, cred: t.c, authData: DS.pkAd, cdh: DS.pkCdh }); r.slot = 0; r.type = o.t; use = { v: 4, w: w2 };
+          r.userHandle = o.t === 'extra' && o.uid && o.uid.length ? K.b64u(o.uid) : null;
+          if (o.t === 'extra') { r.name = String(o.name || ''); r.created = +o.time || 0; }
+        } else if (t.c && t.c.length === 21) {
+          var a = K.assertH({ key: pk, rpId: rp, idx: t.i, cred: t.c, authData: DS.pkAd, cdh: DS.pkCdh });
+          if (a) { r = a; r.slot = t.i; r.type = 'slot'; r.userHandle = null; use = { v: 1, key: pk, idx: t.i }; }
+        }
+      }
+      if (!r) throw new Error('This passkey is not from this seed. Pair TextAuth with the seed that made it, then try again.');
+    }
+    r.v = r.type === 'slot' ? 1 : 4; r.kind = r.type; r.seedId = V.seedId(R4); r._use = use; return r;
   }
   function p17Sign(m, pk, P, from) {
     var D = KwD17, r;
@@ -27239,6 +27351,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     else if (m === 'pk_passkey') {   /* TextAuth */
       var w2 = P.op === 'create' ? DS.pk2 : (DS.pkTry && DS.pkTry[0] && DS.pkTry[0].w) || null, use = null;
       if (kwCaller() === KCM) { r = kcmPk(pk, P); use = r._use; delete r._use; w2 = null; }   /* v3.99.54: Kwallet's own provider (v3, every paired account) */
+      else if (DS.pk4) { r = pk4Sign(pk, P); use = r._use; delete r._use; w2 = null; }   /* v3.99.58: TextAuth v4 (per seed) */
       else if (w2 && P.op === 'create') { r = KwPasskey.v2.make({ key: pk, rpId: DS.pkRp, w: w2, cred: w2.cred, uv: P.uv !== false }); r.slot = w2.t === 'slot' ? w2.n : 0; r.type = w2.t; }
       else if (w2) { r = KwPasskey.v2.assert({ key: pk, rpId: DS.pkRp, w: w2, cred: DS.pkTry[0].c, authData: DS.pkAd, cdh: DS.pkCdh }); r.slot = DS.pkTry[0].i; r.type = w2.t; r.userHandle = w2.t === 'name' && w2.uid && w2.uid.length ? KwPasskey.b64u(w2.uid) : null; }
       else if (P.op === 'create') { r = KwPasskey.makeH({ key: pk, rpId: DS.pkRp, idx: DS.pkSlot, uv: P.uv !== false }); r.slot = DS.pkSlot; }
@@ -27249,7 +27362,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       }
       /* v3.99.45: PRF outputs when the site asked (TextAuth turns them into clientExtensionResults.prf) */
       var prfIn = (DS.pkPrfBy && r.credId && DS.pkPrfBy[r.credId]) || DS.pkPrf;
-      if (prfIn) { var po2 = use ? (use.v === 3 ? KwPasskey.v3.prf(use.key, DS.pkRp, use.w, prfIn) : use.v === 2 ? KwPasskey.v2.prf(use.key, DS.pkRp, use.w, prfIn) : KwPasskey.prfH(use.key, DS.pkRp, use.idx, prfIn)) : w2 ? KwPasskey.v2.prf(pk, DS.pkRp, w2, prfIn) : KwPasskey.prfH(pk, DS.pkRp, r.slot, prfIn); r.prf = { first: po2[0] }; if (po2[1]) r.prf.second = po2[1]; }
+      if (prfIn) { var po2 = use ? (use.v === 4 ? KwPasskey.v4.prf(DS.pk4R, DS.pkRp, use.w, prfIn) : use.v === 3 ? KwPasskey.v3.prf(use.key, DS.pkRp, use.w, prfIn) : use.v === 2 ? KwPasskey.v2.prf(use.key, DS.pkRp, use.w, prfIn) : KwPasskey.prfH(use.key, DS.pkRp, use.idx, prfIn)) : w2 ? KwPasskey.v2.prf(pk, DS.pkRp, w2, prfIn) : KwPasskey.prfH(pk, DS.pkRp, r.slot, prfIn); r.prf = { first: po2[0] }; if (po2[1]) r.prf.second = po2[1]; }
       if (P.prfOn === true || prfIn) r.prfOn = true;   /* this Kwallet answers PRF for the passkey (TextAuth: prf.enabled on create) */
     }
     else if (m === 'icp_iiNames') {   /* v3.99.12: one identity_info call per identity, signed by its passkey */
@@ -27843,8 +27956,9 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       } else if (P17M[m]) {
         var pk17 = deriveKey(sec, DS.c);
         if (m === 'pk_passkey' && kwCaller() === KCM) { try { DS.pkKeys = await kcmKeys(sec, pk17); } catch (e) { DS.pkKeys = [{ from: String(R.from), key: pk17 }]; } }   /* v3.99.54 (audit P1) */
+        if (m === 'pk_passkey' && kwCaller() !== KCM && DS.pk4) { var mn4 = String(sec.m || '').trim().toLowerCase().split(/\s+/).join(' '); DS.pk4R = KwPasskey.v4.root(getBip39SeedHex(mn4, sec.p || '')); mn4 = ''; }   /* v3.99.58: v4 root from the BIP-39 seed */
         sec = null;
-        try { out.result = p17Sign(m, pk17, P, R.from); } finally { pk17 = null; ADAX = null; DS.pkKeys = null; }
+        try { out.result = p17Sign(m, pk17, P, R.from); } finally { pk17 = null; ADAX = null; DS.pkKeys = null; if (DS.pk4R) { try { DS.pk4R.fill(0); } catch (e) {} DS.pk4R = null; } }
         if (m === 'pk_passkey') { sec = null; return success(Object.assign({ status: 'ok', method: m, op: P.op }, out.result), P.op === 'create' ? 'Passkey created' : 'Signed in'); }
       } else if (DS.c === 'trx') {
         var ph = deriveKey(sec, 'trx'), key = new ethers.SigningKey('0x' + String(ph).replace(/^0x/, '')); ph = null;
