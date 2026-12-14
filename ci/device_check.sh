@@ -71,6 +71,20 @@ echo "== last 40 lines of the logcat stream"; tail -40 "$OUT/logcat_stream_all.t
 echo "== health tail"; tail -8 "$OUT/health.txt"
 kill $LCPID $HPID 2>/dev/null || true
 cat "$OUT/summary.txt" 2>/dev/null
+# v3.99.55: the audit-fix steps (k_audit55_*) are required: any of them failing fails the job
+python3 - "$OUT" <<'P' || RC=1
+import json, sys, glob, os
+bad = []; seen = 0
+for f in sorted(glob.glob(os.path.join(sys.argv[1], '*', 'results.json'))):
+    R = json.load(open(f))
+    for s in R['steps']:
+        if s['step'].startswith('k_audit55_'):
+            seen += 1
+            if not s['ok']: bad.append('%s/%s' % (R.get('label'), s['step']))
+if not seen: print('::error::no k_audit55 steps ran'); sys.exit(1)
+if bad: print('::error::audit 3.99.55 emulator steps failed: ' + ', '.join(bad)); sys.exit(1)
+print('audit 3.99.55 emulator steps: %d ok' % seen)
+P
 python3 - "$OUT" <<'P' >> "${GITHUB_STEP_SUMMARY:-/dev/null}" || true
 import json, sys, glob, os
 print('## Emulator device check')

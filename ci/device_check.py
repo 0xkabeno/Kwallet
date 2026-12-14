@@ -538,6 +538,50 @@ def h_send(pg):
 
 
 # ---------------- flows ----------------
+def ui_text():
+    """every text on screen, read with uiautomator (FLAG_SECURE does not hide it from uiautomator on API 30)"""
+    adb('shell uiautomator dump /sdcard/kw_ui.xml', 30)
+    x = adb('shell cat /sdcard/kw_ui.xml', 30)
+    return ' | '.join(t for t in re.findall(r'text="([^"]*)"', x) if t)
+
+
+def focus_pkg():
+    d = adb('shell dumpsys window', 30)
+    foc = re.findall(r'mCurrentFocus=Window\{[0-9a-f]+ u\d+ ([^}\s]+)\}', d)
+    return foc[-1] if foc else ''
+
+
+def k_audit55(kp):
+    """v3.99.55 audit fixes on the real app. Each is its own step; device_check.sh fails the job if any k_audit55_* fails."""
+    # W4: native PIN retry counter (committed before the check, delay after 5 tries, reset only by pinOk)
+    r = kp.ev("""(function(){var r={}; try{ r.has=!!(window.HarkNative&&HarkNative.pinGate&&HarkNative.pinTry&&HarkNative.pinOk);
+      HarkNative.pinOk(); r.g0=JSON.parse(HarkNative.pinGate()); r.t=[]; for(var i=0;i<5;i++) r.t.push(HarkNative.pinTry());
+      r.g5=JSON.parse(HarkNative.pinGate()); r.t6=HarkNative.pinTry(); r.ls=localStorage.getItem('kw-pin-lock');
+      HarkNative.pinOk(); r.g=JSON.parse(HarkNative.pinGate()); }catch(e){r.err=String(e)} return r})()""") or {}
+    g0, g5, g = r.get('g0') or {}, r.get('g5') or {}, r.get('g') or {}
+    okw4 = bool(r.get('has')) and g0.get('n') == 0 and r.get('t') == [True] * 5 and g5.get('n') == 5 and int(g5.get('wait', 0)) > 25000 \
+        and r.get('t6') is False and g.get('n') == 0 and int(g.get('wait', 1)) == 0
+    step('k_audit55_w4_pin_counter', okw4, r=r)
+    # W1 / P4: the app keeps its PIN rule (HTML-build rule off), the user-check gate is in the page
+    r1 = kp.ev("(function(){var p=window.__kwPassRule||{}; return {html: p.htmlBuild, min: p.min}})()") or {}
+    step('k_audit55_w1_app_rule', r1.get('html') is False and r1.get('min') == 8, r=r1)
+    # W3: links. Not allowed: nothing opens. Allowed: the full address is shown first; Cancel opens nothing.
+    res = {}
+    for name, url, want in (('evil', 'https://evil.example/steal?x=1', False), ('http', 'http://etherscan.io/address/0x1', False),
+                            ('etherscan', 'https://etherscan.io/address/0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', True)):
+        kp.ev("location.href = %s; 1" % json.dumps(url), 5)
+        time.sleep(3)
+        t = ui_text(); fp = focus_pkg()
+        dlg = 'Open in your browser?' in t
+        res[name] = {'dialog': dlg, 'url_shown': url in t, 'focus': fp}
+        if dlg:
+            shot('k_link_confirm_' + name)
+            adb('shell input keyevent 4'); time.sleep(2)
+            res[name]['after_cancel'] = focus_pkg()
+        res[name]['ok'] = (dlg == want) and (not want or url in t) and fp.startswith('app.kwallet') and res[name].get('after_cancel', 'app.kwallet').startswith('app.kwallet')
+    step('k_audit55_w3_links', all(v['ok'] for v in res.values()), r=res, shot=shot('k_links'), logcat=logcat('k_links'))
+
+
 def run():
     if not alive():
         print('no device'); sys.exit(2)
@@ -686,11 +730,14 @@ def run():
     kp, km = main_page(K, 15)
     kt = None
     if kp:
-        kt = kp.ev("document.body.innerText.slice(0,200)"); kv = kp.ev("typeof APP_VERSION !== 'undefined' ? APP_VERSION : null"); kp.close()
+        kt = kp.ev("document.body.innerText.slice(0,200)"); kv = kp.ev("typeof APP_VERSION !== 'undefined' ? APP_VERSION : null")
     else:
         kv = None
     f = shot('k_launch')
     step('k_launch', bool(kp), comp=comp, am_total_ms=tt, version=kv, text=re.sub(r'\s+', ' ', kt or '')[:200], shot=f, logcat=logcat('k_launch'))
+    if kp:
+        k_audit55(kp)
+        kp.close()
 
     crash = adb('logcat -d -b crash')
     open(os.path.join(OUT, 'logcat_crash.txt'), 'w').write(crash)

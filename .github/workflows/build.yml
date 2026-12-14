@@ -48,6 +48,14 @@ jobs:
       - name: Passkey v3 check (headless Chrome)
         run: bash ci/passkey3_check.sh
 
+      # v3.99.55 (audit W7): signing fixtures (EIP-155 bytes, EIP-1559 round trip, wrong chain, huge numbers, decimals, RFC 8032)
+      - name: Signing fixtures (headless Chrome)
+        run: bash ci/sign_check.sh
+
+      # v3.99.55: audit fixes P3, P4, W1, W4, W5, W6 in the page's own code
+      - name: Audit 3.99.55 check (node)
+        run: node ci/audit55_check.js
+
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -143,9 +151,14 @@ jobs:
               echo "KW_STORE_PASSWORD=$PASS"
               echo "KW_KEY_PASSWORD=$PASS"
               echo "KW_KEY_ALIAS=kwallet"
+              echo "KW_SIGNED=1"
             } >> "$GITHUB_ENV"
             echo "Signing with the permanent Kwallet key"
           else
+            # v3.99.55 (audit W2): a release is never signed with a debug key
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "::error::KWALLET_SIGNING missing, refusing to release"; exit 1
+            fi
             echo "::warning::KWALLET_SIGNING secret missing - APK signed with a temporary debug key"
           fi
 
@@ -179,6 +192,11 @@ jobs:
           K=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -m1 SHA-256)
           H=$("$APKSIGNER" verify --print-certs hwallet/app/build/outputs/apk/release/hwallet-release.apk | grep -m1 SHA-256)
           [ "${K#*: }" = "${H#*: }" ] || { echo "::error::Kwallet and Hwallet must be signed with the same key"; exit 1; }
+          # v3.99.55 (audit W2): a tagged release must carry Kwallet's permanent certificate (the one TextAuth pins)
+          PIN=321d0a62108c5746b7a7c92d38353899ed3473aa0cfaa12b9529b2904f689e2b
+          GOT=$(echo "${K#*: }" | tr -d ' :' | tr 'A-F' 'a-f')
+          echo "Kwallet certificate SHA-256: $GOT"
+          if { [[ "$GITHUB_REF" == refs/tags/v* ]] || [ "${KW_SIGNED:-}" = 1 ]; } && [ "$GOT" != "$PIN" ]; then echo "::error::release certificate $GOT is not Kwallet's ($PIN)"; exit 1; fi
 
       - name: Kwallet has no INTERNET permission
         run: |

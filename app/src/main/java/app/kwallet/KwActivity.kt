@@ -54,6 +54,17 @@ open class KwActivity : FragmentActivity() {
     protected var adopted = false
     /** v3.91: the sign page opens over Hwallet (translucent, no splash) in the page's own colour. */
     protected open val signPage: Boolean = false
+
+    /** v3.99.55 (audit W3): show the full address and open it in the browser only on "Open" */
+    private fun confirmOpen(u: Uri) {
+        if (isFinishing) return
+        val d = android.app.AlertDialog.Builder(this).setTitle("Open in your browser?")
+            .setMessage(KwLinks.shown(u.toString()))
+            .setPositiveButton("Open") { _, _ -> try { startActivity(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) } catch (_: Exception) {} }
+            .setNegativeButton("Cancel", null)
+            .create()
+        KwSecure.dialog(d); d.show()
+    }
     protected open fun bootColor(c: Int): Int = c
     private lateinit var root: FrameLayout
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -199,8 +210,10 @@ open class KwActivity : FragmentActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
                 if (u.host == "appassets.androidplatform.net") return false
-                // explorer links etc. open outside the app, never inside it
-                try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
+                // v3.99.55 (audit W3): explorer links open outside the app, never inside it, and only after the user saw the
+                // whole address. Only https and only the explorers / GitHub in KwLinks; the sign page opens nothing.
+                if (!KwLinks.allowed(u.scheme, u.host, u.userInfo, u.port, signPage)) return true
+                confirmOpen(u)
                 return true
             }
         }

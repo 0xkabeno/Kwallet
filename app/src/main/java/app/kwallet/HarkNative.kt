@@ -33,6 +33,18 @@ class HarkNative(
     @JavascriptInterface
     fun copySecret(text: String, ms: Long): Boolean = KwSecure.copySecret(ctx.applicationContext, text.take(200000), ms)
 
+    /** v3.99.55 (audit W4): PIN retry counter and delay, kept natively (KwPinTries). pinGate = {"n":tries,"wait":ms}. */
+    @JavascriptInterface
+    fun pinGate(): String = try { KwPinTries.gateJson(ctx.applicationContext) } catch (_: Exception) { "{\"n\":0,\"wait\":0}" }
+
+    /** counts this try (committed) before the PIN is checked; false = still waiting, do not check */
+    @JavascriptInterface
+    fun pinTry(): Boolean = try { KwPinTries.begin(ctx.applicationContext) } catch (_: Exception) { false }
+
+    /** a correct PIN (or biometrics) resets the counter */
+    @JavascriptInterface
+    fun pinOk(): Boolean = try { KwPinTries.reset(ctx.applicationContext) } catch (_: Exception) { false }
+
     /** v3.90: the phone's own screen lock (fingerprint, face, PIN, pattern) for the sign page; result via window.kwDevDone. */
     @JavascriptInterface
     fun devAuth(title: String) { devAuthCb(title) }

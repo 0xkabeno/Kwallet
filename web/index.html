@@ -4821,7 +4821,11 @@ window.KwDB = (function () {
       if (!S) return Promise.reject(new Error('no crypto'));
       if (M && !dekRaw) return Promise.reject(new Error('locked'));
       var first = !M, raw = dekRaw || crypto.getRandomValues(new Uint8Array(32));
-      var m = { v: 1, salt: b64(crypto.getRandomValues(new Uint8Array(16))), it: IT, tee: !!tee(new Uint8Array(32)) };
+      /* v3.99.55 (audit W5): in the Android app the secure chip is required; if it does not answer, PIN setup stops with an
+         error instead of silently making a vault without it */
+      var teeOk = !!tee(new Uint8Array(32));
+      if (window.HarkNative && !teeOk) return Promise.reject(new Error('tee'));
+      var m = { v: 1, salt: b64(crypto.getRandomValues(new Uint8Array(16))), it: IT, tee: teeOk };
       if (M && M.wb) m.wb = M.wb;
       return kek(pin, m).then(function (k) { return enc(k, raw, 'dek'); }).then(function (wp) {
         m.wp = wp;
@@ -4919,7 +4923,13 @@ window.KwDB = (function () {
   var ICONS = {"ton":["0 0 24 24","M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zM7.902 6.697h8.196c1.505 0 2.462 1.628 1.705 2.94l-5.059 8.765a.86.86 0 0 1-1.488 0L6.199 9.637c-.758-1.314.197-2.94 1.703-2.94zm4.844 1.496v7.58l1.102-2.128 2.656-4.756a.465.465 0 0 0-.408-.696h-3.35zM7.9 8.195a.464.464 0 0 0-.408.694l2.658 4.754 1.102 2.13V8.195H7.9z"],"near":["0 0 24 24","M21.443 0c-.89 0-1.714.46-2.18 1.218l-5.017 7.448a.533.533 0 0 0 .792.7l4.938-4.282a.2.2 0 0 1 .334.151v13.41a.2.2 0 0 1-.354.128L5.03.905A2.555 2.555 0 0 0 3.078 0h-.521A2.557 2.557 0 0 0 0 2.557v18.886a2.557 2.557 0 0 0 4.736 1.338l5.017-7.448a.533.533 0 0 0-.792-.7l-4.938 4.283a.2.2 0 0 1-.333-.152V5.352a.2.2 0 0 1 .354-.128l14.924 17.87c.486.574 1.2.905 1.952.906h.521A2.558 2.558 0 0 0 24 21.445V2.557A2.558 2.558 0 0 0 21.443 0Z"],"icp":["0 0 24 24","M18.264 6.24c-2.52 0-5.376 3.024-6.264 3.984-.72-.792-3.696-3.984-6.264-3.984C2.568 6.24 0 8.832 0 12c0 3.168 2.568 5.76 5.736 5.76 2.52 0 5.376-3.024 6.264-3.984.72.792 3.696 3.984 6.264 3.984C21.432 17.76 24 15.168 24 12c0-3.168-2.568-5.76-5.736-5.76ZM5.736 15.384A3.38 3.38 0 0 1 2.352 12a3.395 3.395 0 0 1 3.384-3.384c1.176 0 3.24 1.8 4.68 3.384-.408.456-3.144 3.384-4.68 3.384zm12.528 0c-1.176 0-3.24-1.8-4.68-3.384.408-.456 3.168-3.384 4.68-3.384A3.38 3.38 0 0 1 21.648 12c-.024 1.872-1.536 3.384-3.384 3.384z"],"bitcoin":["0 0 24 24","M23.638 14.904c-1.602 6.43-8.113 10.34-14.542 8.736C2.67 22.05-1.244 15.525.362 9.105 1.962 2.67 8.475-1.243 14.9.358c6.43 1.605 10.342 8.115 8.738 14.548v-.002zm-6.35-4.613c.24-1.59-.974-2.45-2.64-3.03l.54-2.153-1.315-.33-.525 2.107c-.345-.087-.705-.167-1.064-.25l.526-2.127-1.32-.33-.54 2.165c-.285-.067-.565-.132-.84-.2l-1.815-.45-.35 1.407s.975.225.955.236c.535.136.63.486.615.766l-1.477 5.92c-.075.166-.24.406-.614.314.015.02-.96-.24-.96-.24l-.66 1.51 1.71.426.93.242-.54 2.19 1.32.327.54-2.17c.36.1.705.19 1.05.273l-.51 2.154 1.32.33.545-2.19c2.24.427 3.93.257 4.64-1.774.57-1.637-.03-2.58-1.217-3.196.854-.193 1.5-.76 1.68-1.93h.01zm-3.01 4.22c-.404 1.64-3.157.75-4.05.53l.72-2.9c.896.23 3.757.67 3.33 2.37zm.41-4.24c-.37 1.49-2.662.735-3.405.55l.654-2.64c.744.18 3.137.524 2.75 2.084v.006z"],"ethereum":["0 0 24 24","M11.944 17.97L4.58 13.62 11.943 24l7.37-10.38-7.372 4.35h.003zM12.056 0L4.69 12.223l7.365 4.354 7.365-4.35L12.056 0z"],"solana":["0 0 24 24","m23.8764 18.0313-3.962 4.1393a.9201.9201 0 0 1-.306.2106.9407.9407 0 0 1-.367.0742H.4599a.4689.4689 0 0 1-.2522-.0733.4513.4513 0 0 1-.1696-.1962.4375.4375 0 0 1-.0314-.2545.4438.4438 0 0 1 .117-.2298l3.9649-4.1393a.92.92 0 0 1 .3052-.2102.9407.9407 0 0 1 .3658-.0746H23.54a.4692.4692 0 0 1 .2523.0734.4531.4531 0 0 1 .1697.196.438.438 0 0 1 .0313.2547.4442.4442 0 0 1-.1169.2297zm-3.962-8.3355a.9202.9202 0 0 0-.306-.2106.941.941 0 0 0-.367-.0742H.4599a.4687.4687 0 0 0-.2522.0734.4513.4513 0 0 0-.1696.1961.4376.4376 0 0 0-.0314.2546.444.444 0 0 0 .117.2297l3.9649 4.1394a.9204.9204 0 0 0 .3052.2102c.1154.049.24.0744.3658.0746H23.54a.469.469 0 0 0 .2523-.0734.453.453 0 0 0 .1697-.1961.4382.4382 0 0 0 .0313-.2546.4444.4444 0 0 0-.1169-.2297zM.46 6.7225h18.7815a.9411.9411 0 0 0 .367-.0742.9202.9202 0 0 0 .306-.2106l3.962-4.1394a.4442.4442 0 0 0 .117-.2297.4378.4378 0 0 0-.0314-.2546.453.453 0 0 0-.1697-.196.469.469 0 0 0-.2523-.0734H4.7596a.941.941 0 0 0-.3658.0745.9203.9203 0 0 0-.3052.2102L.1246 5.9687a.4438.4438 0 0 0-.1169.2295.4375.4375 0 0 0 .0312.2544.4512.4512 0 0 0 .1692.196.4689.4689 0 0 0 .2518.0739z"],"monero":["0 0 24 24","M12 0C5.365 0 0 5.373 0 12.015c0 1.335.228 2.607.618 3.81h3.577V5.729L12 13.545l7.805-7.815v10.095h3.577c.389-1.203.618-2.475.618-3.81C24 5.375 18.635 0 12 0zm-1.788 15.307l-3.417-3.421v6.351H1.758C3.87 21.689 7.678 24 12 24s8.162-2.311 10.245-5.764h-5.04v-6.351l-3.386 3.421-1.788 1.79-1.814-1.79h-.005z"],"cardano":["0 0 24 24","M6.5765 11.92c-.0488.8906.6316 1.653 1.5219 1.7056h.0934c.8928-.0006 1.6161-.725 1.6155-1.6178-.0006-.8928-.725-1.6161-1.6178-1.6155-.8578.0006-1.5658.6711-1.613 1.5277Zm-6.025-.416c-.288-.0161-.5345.2042-.5507.4922-.0161.288.2042.5345.4922.5507.2878.0161.5343-.204.5506-.4918.0167-.2876-.2029-.5343-.4905-.5509H.5514Zm5.9226-8.9645c.257-.1309.3593-.4453.2284-.7024-.1309-.257-.4453-.3593-.7024-.2284-.2558.1302-.3585.4424-.2301.6991.13.2582.4448.3622.703.2322.0003-.0002.0007-.0003.001-.0005Zm1.6397 2.8589c.398-.2006.558-.6859.3573-1.0839-.2006-.398-.6859-.558-1.0839-.3573-.3978.2006-.5579.6856-.3575 1.0835.2007.398.686.5581 1.0842.3578ZM2.597 7.3645c.3072.2013.7194.1154.9206-.1918.2013-.3072.1154-.7194-.1918-.9206-.3072-.2013-.7194-.1154-.9206.1918 0 .0001-.0001.0002-.0002.0003-.201.3072-.1151.7191.192.9203Zm.9824 3.8515c-.4453-.0254-.827.3149-.8524.7603s.3149.827.7603.8524c.4453.0254.827-.3149.8524-.7603v-.0006c.0251-.4451-.3152-.8264-.7603-.8518Zm-.8915 5.4221c-.328.1652-.46.565-.2948.893.1652.328.565.46.893.2948.328-.1652.46-.565.2948-.893l-.0002-.0004c-.1645-.3276-.5633-.4598-.8909-.2954-.0006.0003-.0013.0006-.0019.001Zm3.136-7.0931c.4386.2876 1.0274.1653 1.315-.2734.2876-.4386.1653-1.0274-.2734-1.315-.4386-.2876-1.0273-.1653-1.3149.2732-.2878.4381-.166 1.0266.2721 1.3144.0004.0003.0008.0005.0012.0008Zm9.9501-4.2106c.3729.2447.8737.1408 1.1184-.2321.2447-.3729.1408-.8737-.2321-1.1184-.3729-.2447-.8737-.1408-1.1184.2321 0 .0001-.0001.0002-.0002.0003-.2447.3726-.141.8729.2316 1.1176.0003.0002.0005.0003.0008.0005Zm1.6563-2.8499c.2413.1579.565.0904.723-.151s.0904-.565-.151-.723c-.241-.1577-.5642-.0906-.7224.1501-.1584.241-.0915.5648.1495.7233l.0009.0006Zm-1.5296 7.8938c-.8911-.0507-1.6546.6305-1.7053 1.5216-.0507.8911.6305 1.6546 1.5216 1.7053h.0928c.8925 0 1.616-.7235 1.616-1.616 0-.8572-.6693-1.5652-1.5251-1.6134v.0026ZM8.645 9.433c.2737.5459.8331.8896 1.4438.887.8925-.0002 1.6159-.7238 1.6157-1.6163 0-.2526-.0593-.5018-.1731-.7273-.4017-.7971-1.3735-1.1176-2.1706-.7158-.7971.4017-1.1176 1.3735-.7158 2.1706v.0019Zm12.6669-2.0704c.3273-.1666.4575-.567.2909-.8943-.1666-.3273-.567-.4575-.8943-.2909-.3259.1659-.4567.5639-.2927.8908.1652.3284.5653.4607.8937.2956.0008-.0004.0015-.0008.0023-.0012Zm-4.096.5146c-.4683.2362-.6565.8074-.4203 1.2757.2362.4683.8074.6565 1.2757.4203.468-.2361.6563-.8066.4207-1.2749-.2364-.4683-.8074-.6568-1.2762-.4211Zm-5.2768-5.6365c.3667.0205.6806-.2601.7011-.6267s-.2601-.6806-.6267-.7011c-.3655-.0205-.6789.2584-.7009.6238-.0225.3662.2562.6813.6224.7038.0014 0 .0028.0002.0042.0002Zm-.0077 4.1837c.5237.0288.9717-.3724 1.0006-.8961.0288-.5237-.3723-.9717-.8961-1.0006-.5231-.0288-.9707.3714-1.0005.8944-.0298.5237.3706.9724.8943 1.0021h.0017Zm-5.1475 9.6992c.4685-.2359.657-.807.421-1.2755-.2359-.4685-.807-.657-1.2755-.421-.4684.2359-.6569.8069-.4211 1.2754.2362.4682.807.6567 1.2755.4211Zm5.76-8.313c-.4881.7459-.2792 1.7463.4667 2.2344s1.7463.2792 2.2344-.4667.2792-1.7463-.4667-2.2344c-.262-.1715-.5683-.263-.8815-.2635-.5452-.0001-1.0538.2744-1.353.7302Zm2.8109 6.7571c-.4015-.7975-1.3735-1.1185-2.171-.7169-.7975.4015-1.1185 1.3735-.7169 2.171.4015.7975 1.3735 1.1185 2.171.7169.0005-.0002.0009-.0005.0014-.0007.7947-.3952 1.1186-1.3598.7235-2.1545-.0026-.0053-.0053-.0105-.0079-.0158Zm2.8211-.112c-.4386-.2876-1.0274-.1653-1.315.2734-.2876.4386-.1653 1.0274.2734 1.315.4386.2876 1.0273.1653 1.3149-.2732.2877-.4386.1654-1.0274-.2731-1.3151h-.0002Zm3.0963-2.4282c.0254-.4453-.3149-.827-.7603-.8524-.4453-.0254-.827.3149-.8524.7603-.0254.4453.3149.827.7603.8524h.0006c.4451.0251.8264-.3152.8518-.7603Zm2.2349-.5741c-.288-.0161-.5345.2042-.5507.4922s.2042.5345.4922.5507c.2878.0161.5343-.204.5506-.4918.016-.288-.2042-.5345-.4922-.551Zm-2.1043 5.1821c-.3073-.2011-.7194-.115-.9205.1923-.2011.3073-.115.7194.1923.9205.3071.201.719.1151.9202-.1918.2013-.3071.1156-.7193-.1916-.9207l-.0004-.0003ZM6.5695 21.5161c-.2411-.1584-.5649-.0913-.7232.1497-.1584.2411-.0913.5649.1497.7232.2411.1584.5649.0913.7232-.1497.158-.2411.091-.5646-.1498-.7232Zm10.9555-.055c-.257.1309-.3593.4453-.2284.7024.1309.257.4453.3593.7023.2284.2558-.1302.3585-.4424.2301-.6991-.1291-.2579-.4428-.3624-.7007-.2333-.0011.0005-.0022.0011-.0033.0016Zm-6.0691-5.2717c.4892-.7465.2806-1.7482-.4659-2.2374-.7465-.4892-1.7482-.2806-2.2374.4659s-.2806 1.7482.4659 2.2374c.2628.1722.5702.2641.8844.2644.5458.0022 1.0553-.2728 1.353-.7302Zm-3.2301 2.4768c-.3729-.2447-.8737-.1408-1.1184.2321-.2447.3729-.1408.8737.2321 1.1184s.8737.1408 1.1184-.2321c0-.0001.0001-.0002.0002-.0003.2445-.3729.1405-.8734-.2323-1.1181Zm3.7664 3.0931c-.3667-.0209-.6808.2594-.7017.6261s.2594.6808.6261.7017c.3658.0208.6795-.2581.7016-.6238.0222-.3666-.2571-.6817-.6236-.7039-.0008 0-.0015 0-.0023-.0001Zm.007-4.1837c-.5237-.0288-.9717.3724-1.0005.8961-.0288.5237.3724.9717.8961 1.0005.5228.0288.9703-.371 1.0004-.8938.0298-.524-.3709-.973-.8949-1.0028h-.0011Zm3.8861 1.0259c-.3976.2022-.556.6884-.3539 1.086.2022.3976.6884.556 1.086.3539.3961-.2014.5551-.685.3558-1.0821-.2-.3987-.6854-.5598-1.0841-.3597-.0013.0007-.0026.0013-.0039.002Z"],"sui":["0 0 24 24","M17.636 10.009a7.16 7.16 0 0 1 1.565 4.474 7.2 7.2 0 0 1-1.608 4.53l-.087.106-.023-.135a7 7 0 0 0-.07-.349c-.502-2.21-2.142-4.106-4.84-5.642-1.823-1.034-2.866-2.278-3.14-3.693-.177-.915-.046-1.834.209-2.62.254-.787.631-1.446.953-1.843l1.05-1.284a.46.46 0 0 1 .713 0l5.28 6.456zm1.66-1.283L12.26.123a.336.336 0 0 0-.52 0L4.704 8.726l-.023.029a9.33 9.33 0 0 0-2.07 5.872C2.612 19.803 6.816 24 12 24s9.388-4.197 9.388-9.373a9.32 9.32 0 0 0-2.07-5.871zM6.389 9.981l.63-.77.018.142q.023.17.055.34c.408 2.136 1.862 3.917 4.294 5.297 2.114 1.203 3.345 2.586 3.7 4.103a5.3 5.3 0 0 1 .109 1.801l-.004.034-.03.014A7.2 7.2 0 0 1 12 21.67c-3.976 0-7.2-3.218-7.2-7.188 0-1.705.594-3.27 1.587-4.503z"],"xrp":["0 0 512 424","M437 0h74L357 152.48c-55.77 55.19-146.19 55.19-202 0L.94 0H75l117 115.83a91.11 91.11 0 0 0 127.91 0zM74.05 424H0l155-153.42c55.77-55.19 146.19-55.19 202 0L512 424h-74L320 307.23a91.11 91.11 0 0 0-127.91 0z"],"tron":["0 0 64 64","M61.55,19.28c-3-2.77-7.15-7-10.53-10l-.2-.14a3.82,3.82,0,0,0-1.11-.62l0,0C41.56,7,3.63-.09,2.89,0a1.4,1.4,0,0,0-.58.22L2.12.37a2.230,2.230,0,0,0-.52.84l-.05.13v.71l0,.11C5.82,14.05,22.68,53,26,62.14c.2.62.58,1.8,1.29,1.86h.16c.38,0,2-2.14,2-2.14S58.410,26.740,61.34,23a9.46,9.46,0,0,0,1-1.48A2.41,2.41,0,0,0,61.55,19.28ZM36.88,23.37,49.24,13.12l7.25,6.68Zm-4.8-.67L10.8,5.26l34.43,6.35ZM34,27.27l21.78-3.51-24.9,30ZM7.910,7,30.3,26,27.06,53.78Z"]};
   var ORDER = ['monero', 'bitcoin', 'ethereum', 'solana', 'tron', 'xrp', 'cardano', 'sui', 'near', 'icp', 'ton'];   /* v3.99.3: + NEAR, ICP. v3.99.14: + TON; Monero leads like the chain row (the scatter below still shuffles where each mark lands) */
   for (var _i = ORDER.length - 1; _i > 0; _i--) { var _j = Math.floor(Math.random() * (_i + 1)), _t = ORDER[_i]; ORDER[_i] = ORDER[_j]; ORDER[_j] = _t; }
-  var PIN_LEN = 6, KEY = 'kw-pin-v1', LOCK = 'kw-pin-lock', KIND = 'kw-pin-kind', PASS_MIN = 8;
+  /* v3.99.55 (audit W1): the HTML build (no Android app, so no secure chip) never offers a 6-digit PIN: copied browser storage
+     could be brute-forced offline. It needs a passcode of at least 12 characters; an older weak PIN or passcode is replaced
+     right after the next unlock. The Android app keeps the PIN (its secure chip makes offline guessing useless). */
+  var HTMLB = !window.HarkNative && !window.__kwSign;
+  var PIN_LEN = 6, KEY = 'kw-pin-v1', LOCK = 'kw-pin-lock', KIND = 'kw-pin-kind', PASS_MIN = HTMLB ? 12 : 8;
+  function weakForHtml(kind, len) { return !!HTMLB && (kind !== 'pass' || len < 12); }
+  try { window.__kwPassRule = { htmlBuild: HTMLB, min: PASS_MIN, weak: weakForHtml }; } catch (e) {}
   function curKind() { try { return localStorage.getItem(KIND) === 'pass' ? 'pass' : 'pin'; } catch (e) { return 'pin'; } }
   var newKind = 'pin', alpha = false;
   var reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -5231,8 +5241,17 @@ window.KwDB = (function () {
       return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: 150000 }, k, 256);
     }).then(hex);
   }
-  function lockState() { try { return JSON.parse(localStorage.getItem(LOCK) || '{"n":0,"until":0}'); } catch (e) { return { n: 0, until: 0 }; } }
-  function setLock(s) { try { localStorage.setItem(LOCK, JSON.stringify(s)); } catch (e) {} }
+  /* v3.99.55 (audit W4): in the Android app the retry counter and its delay are native (HarkNative.pinGate / pinTry / pinOk:
+     committed before the PIN is checked, timed on the uptime clock, restarted after a reboot). localStorage only in a browser. */
+  var NPIN = !!(window.HarkNative && HarkNative.pinGate && HarkNative.pinTry && HarkNative.pinOk);
+  function lockState() {
+    if (NPIN) { try { var g = JSON.parse(String(HarkNative.pinGate())); return { n: g.n | 0, until: +g.wait > 0 ? Date.now() + (+g.wait) : 0 }; } catch (e) { return { n: 0, until: 0 }; } }
+    try { return JSON.parse(localStorage.getItem(LOCK) || '{"n":0,"until":0}'); } catch (e) { return { n: 0, until: 0 }; }
+  }
+  function setLock(s) {
+    if (NPIN) { if (!s || !s.n) { try { HarkNative.pinOk(); } catch (e) {} } return; }   /* native: only a reset is ever written from here */
+    try { localStorage.setItem(LOCK, JSON.stringify(s)); } catch (e) {}
+  }
   function paint() { var d = dots.children; for (var i = 0; i < d.length; i++) d[i].classList.toggle('on', i < entry.length); if (alpha && !entry && pin_in) pin_in.value = ''; }
   function pinWord() { return alpha ? 'passcode' : 'PIN'; }
   function say(t, err) { sub.textContent = t || ''; sub.classList.toggle('kl-err', !!err); }
@@ -5245,10 +5264,11 @@ window.KwDB = (function () {
   }
   function setupPin0() {
     var s = stored(); mode = (s && purpose !== 'create') ? 'unlock' : 'create';
+    if (mode === 'create' && HTMLB) newKind = 'pass';   /* v3.99.55 (audit W1) */
     alpha = (mode === 'unlock' ? curKind() : newKind) === 'pass';
     root.classList.toggle('kl-alpha', alpha);
     title.textContent = mode === 'unlock' ? (purpose === 'verify' ? 'Enter current ' + pinWord() : 'Enter ' + pinWord()) : (purpose === 'create' && s ? 'New ' + pinWord() : 'Create a ' + pinWord());
-    say(mode === 'unlock' ? (purpose === 'verify' ? 'Confirm it is you' : '') : (alpha ? 'At least ' + PASS_MIN + ' characters. Tap the eye to check it' : '6 digits to open Kwallet on this device'));
+    say(mode === 'unlock' ? (purpose === 'verify' ? 'Confirm it is you' : '') : (alpha ? (HTMLB ? 'At least 12 characters. Five random words is best' : 'At least ' + PASS_MIN + ' characters. Tap the eye to check it') : '6 digits to open Kwallet on this device'));
     if (ATTL && mode === 'unlock') { title.textContent = 'Enter your ' + pinWord(); say(ASUB || ''); }   /* pk33 B16 */
     var fg = document.getElementById('kl-forgot');
     var useBio = mode === 'unlock' && BIO.on() && purpose !== 'bio';
@@ -5323,10 +5343,12 @@ window.KwDB = (function () {
         localStorage.setItem(KEY, JSON.stringify({ v: 2 })); try { localStorage.setItem(KIND, newKind); } catch (x) {} setLock({ n: 0, until: 0 });
         var w0 = pinWord(); success(); setTimeout(function () { try { showToast(firstPin ? (w0 === 'PIN' ? 'PIN' : 'Passcode') + ' set. Your data is now encrypted' : (w0 === 'PIN' ? 'PIN' : 'Passcode') + ' changed. Data re-locked with it'); } catch (x) {} }, 900);
         if (firstPin && BIO.status() === 'ok' && localStorage.getItem(BIO_KEY) == null) setTimeout(offerBio, 1100);
-      }).catch(function () { busy = false; if (alpha) { mode = 'create'; first = ''; } shake('Could not save. Nothing was changed'); });
+      }).catch(function (e) { busy = false; if (alpha) { mode = 'create'; first = ''; } shake(e && e.message === 'tee' ? 'Secure chip did not answer. Nothing was changed' : 'Could not save. Nothing was changed'); });
       return;
     }
     var s = stored();
+    /* v3.99.55 (audit W4): native counter: the try is counted (and committed) before the PIN is checked */
+    if (NPIN) { var ok0 = false; try { ok0 = !!HarkNative.pinTry(); } catch (e) { ok0 = false; } if (!ok0) { busy = false; entry = ''; paint(); checkLock(); return; } }
     /* v3.84: the PIN is checked by opening the encrypted data; a v1 PIN (hash only) is upgraded to encryption on first use */
     var chk = s.v === 2 ? KwDB.unlockPin(entry) : derive(entry, unhex(s.salt)).then(function (h) {
       if (h !== s.hash) return false;
@@ -5336,13 +5358,20 @@ window.KwDB = (function () {
         return true;
       }, function () { return true; });
     });
+    var entLen = entry.length, p0 = purpose;
     chk.then(function (good) {
-      if (good === true) { setLock({ n: 0, until: 0 }); success(); return; }
+      if (good === true) {
+        setLock({ n: 0, until: 0 });
+        var weak = !p0 && !SIGNM && weakForHtml(curKind(), entLen);
+        success();
+        if (weak) setTimeout(upgradePass, 1300);   /* v3.99.55 (audit W1): replace a weak PIN in the HTML build */
+        return;
+      }
       if (good === 'tee') { busy = false; entry = ''; paint(); say('Secure chip did not answer. Try again', true); return; }
       if (good === 'data') { busy = false; entry = ''; paint(); say('Saved data could not be read. Restore a Backup', true); return; }
-      var L = lockState(); L.n = (L.n || 0) + 1;
-      if (L.n >= 5) { L.until = Date.now() + 30000 * Math.pow(2, Math.min(L.n - 5, 5)); }
-      setLock(L); busy = false;
+      var L = lockState();
+      if (!NPIN) { L.n = (L.n || 0) + 1; if (L.n >= 5) { L.until = Date.now() + 30000 * Math.pow(2, Math.min(L.n - 5, 5)); } setLock(L); }
+      busy = false;
       shake(L.n >= 5 ? 'Wrong ' + pinWord() : 'Wrong ' + pinWord() + ' · ' + (5 - L.n) + (5 - L.n === 1 ? ' try' : ' tries') + ' left');
       setTimeout(checkLock, 420);
     });
@@ -5368,6 +5397,13 @@ window.KwDB = (function () {
         else if (r !== 'cancel') { try { showToast('Biometrics not available. PIN only', true); } catch (x) {} try { localStorage.setItem(BIO_KEY, '0'); } catch (x) {} close(); }
       });
     });
+  }
+  /* v3.99.55 (audit W1): HTML build, weak PIN or short passcode: ask for a 12+ character passcode now (the data is open, so
+     KwDB.setPin re-wraps the same data key under it). Not cancelable. */
+  function upgradePass() {
+    if (locked) { setTimeout(upgradePass, 800); return; }
+    lockNow({ purpose: 'create', kind: 'pass' });
+    try { showToast('Kwallet in a browser needs a passcode of at least 12 characters', true); } catch (x) {}
   }
   var unlockedOnce = false, locked = true;
   function unlockDone() {
@@ -12976,7 +13012,7 @@ let currentNetwork = 'eth';
 let currentMnemonic = '';
 let currentSeedType = 'bip39'; // 'bip39' | 'xmr' | 'poly'
 let currentPassphrase = ''; // optional BIP39 passphrase ("25th word"); '' = standard wallet
-const APP_VERSION = '3.99.54';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
+const APP_VERSION = '3.99.55';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
 const APP_BUILD = '2026-10-15';
 let derivedRows = [];
 let copiedState = {};
@@ -17231,7 +17267,10 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
   function setMode(m) {
     var p = cur(); if (!window.KwLock || (m === p && (m === 'off' || has()))) return;
     var apply = function () { KwLock.setMode(m); sync(); if (m === 'off') toast('App lock off. Data on this phone is no longer encrypted'); try { pushActivity('act', 'App lock: ' + (m === 'off' ? 'off' : name(m))); } catch (e) {} };
-    if (has()) KwLock.verify(apply, sync); else apply();   /* changing the lock asks for the current PIN */
+    var go = function () { if (has()) KwLock.verify(apply, sync); else apply(); };   /* changing the lock asks for the current PIN */
+    /* v3.99.55 (audit W6): turning App lock off needs a clear "unencrypted" confirmation, then the PIN */
+    if (m === 'off' && has()) { sync(); askOk('Store seeds unencrypted?', 'With App lock off, your seeds and keys are kept on this phone without encryption. Anyone who copies this phone\u2019s storage can read them. Your PIN is asked next.', 'Turn off', go); return; }
+    go();
   }
   /* v3.99.14: small dialogs in the existing .kwd style (name input, confirm) */
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -25174,21 +25213,33 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
   /* ---------- the one optional auth step (Require PIN to sign) ---------- */
   function hasKPin() { try { return !!localStorage.getItem('kw-pin-v1') && (localStorage.getItem('kw-pin-mode') || 'open') !== 'off'; } catch (e) { return false; } }
   function kBioOn() { try { return localStorage.getItem('kw-bio') === '1' && KwDB.hasBio() && String(HarkNative.bioStatus()) === 'ok'; } catch (e) { return false; } }
+  /* v3.99.55 (audit P4): window.__kwUvReal says whether the last authOnce really checked the user (Kwallet PIN, biometrics or
+     the phone's screen lock). A phone with no screen lock, or a page with no native bridge, passes without a check: false. */
   function authOnce() {
-    return new Promise(function (res) {
+    window.__kwUvReal = false;
+    return new Promise(function (res0) {
+      var res = function (ok) { res0(ok); };
       if (hasKPin() && window.KwDB && KwDB.state() !== 'plain') {
+        var pinRes = function (ok) { if (ok && !(window.KwLock && KwLock.hasPin && !KwLock.hasPin())) window.__kwUvReal = true; res(ok); };
         if (kBioOn()) {
           KwDB.unlockBio('Confirm to sign', function (r) {
-            if (r === 'ok') res(true); else if (r === 'cancel') res(false); else pinSheet(res, r === 'lockout' ? 'Biometrics locked. Use your PIN' : '');
+            if (r === 'ok') { window.__kwUvReal = true; res(true); } else if (r === 'cancel') res(false); else pinSheet(pinRes, r === 'lockout' ? 'Biometrics locked. Use your PIN' : '');
           });
-        } else pinSheet(res, '');
+        } else pinSheet(pinRes, '');
         return;
       }
       if (window.HarkNative && HarkNative.devAuth) {
-        window.kwDevDone = function (r) { window.kwDevDone = null; if (r === 'nolock') window.__kssNoLock = true; res(r === 'ok' || r === 'nolock'); };
+        window.kwDevDone = function (r) { window.kwDevDone = null; if (r === 'nolock') window.__kssNoLock = true; if (r === 'ok') window.__kwUvReal = true; res(r === 'ok' || r === 'nolock'); };
         try { HarkNative.devAuth('Confirm to sign'); } catch (e) { res(false); }
       } else res(true);
     });
+  }
+  /* v3.99.55 (audit P4): a Kwallet passkey (Android passkey picker) always checks the user before it signs, App lock on or
+     off, and the UV flag it signs is only ever set after a real check. No check possible (no PIN, no screen lock) = refused. */
+  async function pkUserCheck() {
+    var ok = await authOnce();
+    if (!ok) return 'cancel';
+    return window.__kwUvReal === true ? 'ok' : 'nolock';
   }
   var pinOpen = null;
   /* pk32ui B2 (v3.98.32): the PIN page wears Kwallet's own look and covers the status / navigation bar areas. It sits on
@@ -25286,7 +25337,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       return r;
     }
     if (reqPin()) {
-      if (!(await authOnce())) return null;
+      if (!(S && S.uvDone) && !(await authOnce())) return null;
       r = secretFor(load(), id) || (await secretBySid());
       if (!r) throw new Error('Kwallet could not open this pairing. Pair the seed again in Settings > Hwallet signer');
       return r;
@@ -26594,6 +26645,9 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
      each passkey is derived from this seed's ICP key, the relying party (id.ai, identity.ic0.app…) and the passkey number,
      so the seed restores every passkey. Credential ID = 'kw' 01 | number (2 bytes) | 16-byte tag of the public key. */
   var KwPasskey = (function () {
+    /* v3.99.55 (audit P3): all-zero authenticator ID (was Google Password Manager's). Only sent when a passkey is made, so
+       passkeys made before keep signing in. */
+    var AAGUID = '00000000000000000000000000000000';
     var P = (1n << 256n) - (1n << 224n) + (1n << 192n) + (1n << 96n) - 1n, N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
     var GX = BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), GY = BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5');
     var B = BigInt('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b');
@@ -26776,8 +26830,8 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     function makeH2(o) {
       var d = key2(o.key, o.rpId, o.w), q = pub(d), cred = o.cred; d = 0n;
       if (!cred || cred.length !== PK2_LEN) throw new Error('bad credential id');
-      /* AAGUID: Google Password Manager's (Nabil's choice, 2026-12-13), attestation none: an ordinary-looking passkey */
-      var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex('ea9b8d664d011d213ce4b6b48cb575d4'), new Uint8Array([0, cred.length]), cred, cose(q)]);
+      /* AAGUID: all zeros since 3.99.55 (audit P3, Nabil's choice 2026-12-14; Google PM's before), attestation none */
+      var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex(AAGUID), new Uint8Array([0, cred.length]), cred, cose(q)]);
       var att = cat([new Uint8Array([0xa3]), cbText('fmt'), cbText('none'), cbText('attStmt'), new Uint8Array([0xa0]), cbText('authData'), cbBytes(ad)]);
       return { credId: b64u(cred), x: b64u(q.x), y: b64u(q.y), publicKey: b64u(spki(q)), cose: b64u(cose(q)), authData: b64u(ad), attestationObject: b64u(att) };
     }
@@ -26841,8 +26895,8 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     function makeH3(o) {
       var d = key3(o.key, o.rpId, o.w), q = pub(d), cred = o.cred; d = 0n;
       if (!cred || cred.length !== PK2_LEN) throw new Error('bad credential id');
-      /* AAGUID: Google Password Manager's, as v2 (Nabil's choice, 2026-12-13); attestation none */
-      var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex('ea9b8d664d011d213ce4b6b48cb575d4'), new Uint8Array([0, cred.length]), cred, cose(q)]);
+      /* AAGUID: all zeros since 3.99.55, as v2 (audit P3); attestation none */
+      var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex(AAGUID), new Uint8Array([0, cred.length]), cred, cose(q)]);
       var att = cat([new Uint8Array([0xa3]), cbText('fmt'), cbText('none'), cbText('attStmt'), new Uint8Array([0xa0]), cbText('authData'), cbBytes(ad)]);
       return { credId: b64u(cred), x: b64u(q.x), y: b64u(q.y), publicKey: b64u(spki(q)), cose: b64u(cose(q)), authData: b64u(ad), attestationObject: b64u(att) };
     }
@@ -27566,6 +27620,12 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
   async function dappProceed(snap) {
     if (busy || done) return;
     if (DS.rec && DS.rec.e2e) return finish({ status: 'rejected', error: 'The E2E test wallet cannot sign' });
+    if (DS.m === 'pk_passkey' && kwCaller() === KCM && !DS.uvDone) {   /* v3.99.55 (audit P4) */
+      var uc = await pkUserCheck();
+      if (uc === 'cancel') { buzz(8); return; }
+      if (uc !== 'ok') return finish({ status: 'refused', error: 'Kwallet passkeys need a Kwallet PIN or a screen lock on this phone' });
+      DS.uvDone = true;
+    }
     setBusy(true, 'Signing…');
     try {
       var sec = await getSecret(DS.m === 'icp_iiNames');

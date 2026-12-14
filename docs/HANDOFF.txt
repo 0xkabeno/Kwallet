@@ -1,3 +1,17 @@
+KWALLET / HWALLET HANDOFF (current: Kwallet 3.99.55-beta / Hwallet 1.9.55-beta)
+==========================================================================
+Releases: tags v3.99.52-beta .. v3.99.55-beta are GitHub pre-releases (never "Latest"); main is not merged.
+Rules: Kwallet has NO INTERNET permission (CI fails if it appears). Nothing is built or tested off CI. A tag release must
+be signed with the permanent key (CI fails otherwise, cert 321D0A62...689E2B).
+Passkeys (3.99.52 v1, 3.99.53 v2, 3.99.54 v3): 0 bytes, rebuilt from seed + site + number; see README "Known limits".
+3.99.55: audit fixes P3 (zero AAGUID), P4 (user check before every passkey signature), W1 (12+ char passcode in the HTML
+build), W2 (no debug-key release), W3 (links: explorer/GitHub https only, full address confirmed, none from the sign page),
+W4 (native PIN retry counter), W5 (secure chip required on Android), W6 (App lock off needs a clear confirmation), W7
+(signing fixtures in CI), W8 (docs). CI: ci/passkey2_check.sh, ci/passkey3_check.sh, ci/sign_check.sh, ci/audit55_check.js,
+unit tests KwPinTriesTest / KwLinksTest / KwSourceRulesTest.
+
+History below (3.99.15).
+--------------------------------------------------------------------------
 KWALLET / HWALLET HANDOFF (Kwallet 3.99.15 / Hwallet 1.9.15, branch wip-3.98.13)
 ==========================================================================
 Repo: github.com/0xkabeno/Kwallet, branch wip-3.98.13 (main not merged). No tag/release until the owner says so.

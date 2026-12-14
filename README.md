@@ -134,8 +134,10 @@ Both apps must come from the same release (same signing key). Kwallet refuses an
 - **Pull to refresh that never sticks, one row typography, full-width browser menu** *(new in 1.8.11 / 3.98.11, pre-release)* — pull to refresh belongs to the page it started on: switching tab, page or sheet, hiding the app or cancelling the gesture always puts it back to rest, a refresh can never spin longer than 12 s and two refreshes never run at once; list rows use the same font, sizes and spacing in OG, Material UI, Material You and MIUIX, so price and change stay on one line and every row has the same height; the browser ⋮ menu's six tiles span the full width in every style.
 - **Round action buttons, cards in every style, Adaptive mobile data, Monero pause** *(new in 1.8.10 / 3.98.10, pre-release)* — Send / Receive / Swap are the same full circles in OG, Material UI, Material You and MIUIX; OG gets the same row cards as the other styles; one compact spacing (8 px between cards and tiles, equal tiles in grids, tight sheets) everywhere; Settings › Network has an Adaptive mode that adjusts refreshes and downloads to the connection; the browser's Data limit pill switches the limit off and on; the Monero coin page can pause and resume its scan; dApp requests are more robust (storage-full recovery, safer request sharing)
 
-### Known limits (v3.98.13 / v1.8.13)
+### Known limits (v3.99.55 / v1.9.55)
 
+- Passkeys (beta, Settings › Passkeys, off by default, Android 14+): Kwallet stores nothing. Each passkey is rebuilt from the seed, the site and a number, so restoring the seed on any phone brings every passkey back. Limits: a username-less sign-in cannot hand the site back the user ID it chose (nothing is stored), so a few sites refuse it; signing in with your email or username first always works. The number of a username-less passkey (#1, #2...) is picked on Kwallet's sheet. Every sign-in asks for your Kwallet PIN, biometrics or the phone's screen lock; with neither set, passkeys are refused. New passkeys use an all-zero authenticator ID (3.99.55); older ones keep working. Recovery: restore the same seed in Kwallet, turn Passkeys on, pick Kwallet in Android's passkey settings.
+- The Kwallet HTML build (no Android app, no secure chip) needs a passcode of at least 12 characters; an older 6-digit PIN is replaced after the next unlock.
 - Monero: the scan runs inside Hwallet (native monero_c engine in a foreground service since 1.8.12; the WebView worker is the fallback); it continues in the background while Hwallet's always-on service keeps the app alive, and resumes from its saved cache when Hwallet is opened again after Android closed it. Nodes must be HTTPS (Android blocks plain http). The node learns your IP and which blocks you download, never your view key. The scan watches account 0: the primary address and subaddresses #1-#2 (or up to the paired index); funds sent to other accounts or higher subaddresses made elsewhere are not seen. Large Kwallet requests need Kwallet 3.98.8 or later. Monero needs Android System WebView 97 or later. The browser HTML builds have no Monero engine (it ships as `xmr/hwxmr.js` inside the APKs).
 - Native Monero (1.8.12): building an unsigned transaction with a funded wallet was not tested before release; a view-only wallet learns spent outputs from the node's key image check ("Sync spent status"). The WebAssembly engine is the fallback.
 - Cardano dApps: Kwallet signs with the payment key only (no stake-key witness) and cannot see the value of the inputs a transaction spends. XRP Ledger dApps: only apps that use GemWallet's protocol.
@@ -191,8 +193,9 @@ Get the latest files from **[Releases](https://github.com/0xkabeno/Kwallet/relea
 # put the downloads and SHA256SUMS.txt in one folder, then
 sha256sum -c SHA256SUMS.txt --ignore-missing      # every line must say OK
 # Android: both APKs must carry the same signing certificate
-apksigner verify --print-certs Kwallet-v3.98.13.apk | grep SHA-256
-apksigner verify --print-certs Hwallet-v1.8.13.apk | grep SHA-256
+apksigner verify --print-certs Kwallet-v3.99.55.apk | grep SHA-256
+apksigner verify --print-certs Hwallet-v1.9.55.apk | grep SHA-256
+# Kwallet's permanent certificate: 321D0A62108C5746B7A7C92D38353899ED3473AA0CFAA12B9529B2904F689E2B
 ```
 
 On Android, open the APK and allow *Install unknown apps* once. Updates install over the previous version (same permanent key).
