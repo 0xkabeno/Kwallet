@@ -25,7 +25,10 @@ function between(a, b) { const i = W.indexOf(a), j = W.indexOf(b, i + 1); if (i 
 (async () => {
   try {
     /* ---------- P3 (3.99.56): Google Password Manager AAGUID again, Nabil's choice 2026-12-14 ---------- */
-    ok(/var AAGUID = 'ea9b8d664d011d213ce4b6b48cb575d4';/.test(W) && (W.match(/unhex\(AAGUID\)/g) || []).length === 2, 'P3: Google PM AAGUID used by v2 and v3 create');
+    ok(/var AAGUID = 'ea9b8d664d011d213ce4b6b48cb575d4';/.test(W) && (W.match(/unhex\(kwPkAaguid\(\)\)/g) || []).length === 2, 'P3: Google PM AAGUID (via the switch) used by v2 and v3 create');
+    /* 3.99.57: one Google / Standalone switch in the Passkeys card; standalone = zeros; default Google */
+    ok(/var AAGUID_STANDALONE = '0{32}';/.test(W) && W.includes("function kwPkAaguid() { var v = 'google';") && W.includes("return v === 'standalone' ? AAGUID_STANDALONE : AAGUID; }"), '3.99.57: switch picks Google PM by default, zeros when standalone');
+    ok(W.includes("row('kws-pkg'") && W.includes("$('kws-pkg').onclick") && W.includes("localStorage.setItem('kw-pk-label'"), '3.99.57: switch row in the Passkeys card');
 
     /* ---------- P4: a real user check before every Kwallet passkey signature ---------- */
     const src = lift('  function authOnce() {') + '\n' + lift('  async function pkUserCheck() {');

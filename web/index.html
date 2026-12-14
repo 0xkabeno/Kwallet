@@ -13179,7 +13179,7 @@ let currentNetwork = 'eth';
 let currentMnemonic = '';
 let currentSeedType = 'bip39'; // 'bip39' | 'xmr' | 'poly'
 let currentPassphrase = ''; // optional BIP39 passphrase ("25th word"); '' = standard wallet
-const APP_VERSION = '3.99.56';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
+const APP_VERSION = '3.99.57';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
 const APP_BUILD = '2026-10-15';
 let derivedRows = [];
 let copiedState = {};
@@ -17301,7 +17301,8 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
       row('kws-ui', 'M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z', 'UI style', '') + /* v3.98.2 (push 8 #4): UI style sits in Appearance (no one-row Look section) */
       '</div><div class="kws-sec">Hwallet</div><div class="kws-grp">' + row('kws-hwpin', 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z', 'Require PIN to sign', '', '<span class="kws-sw" aria-hidden="true"></span>') +
       /* v3.99.52: 0-byte passkeys (beta), Android 14+ */
-      (window.HarkNative && HarkNative.pkProvider && HarkNative.pkProvider() !== 'na' ? '</div><div class="kws-sec">Passkeys</div><div class="kws-grp">' + row('kws-pk0', 'M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z', 'Passkeys (beta)', '', '<span class="kws-sw" aria-hidden="true"></span>') : '') +
+      (window.HarkNative && HarkNative.pkProvider && HarkNative.pkProvider() !== 'na' ? '</div><div class="kws-sec">Passkeys</div><div class="kws-grp">' + row('kws-pk0', 'M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z', 'Passkeys (beta)', '', '<span class="kws-sw" aria-hidden="true"></span>') +
+        row('kws-pkg', 'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z', 'Show as Google Password Manager', '', '<span class="kws-sw" aria-hidden="true"></span>') : '') +   /* 3.99.57 */
       '</div><div class="kws-sec" id="kws-air-sec">QR air-gap</div><div class="kws-grp">' +   /* v3.99.14: Kwallet on an offline phone, Hwallet on another */
       row('kws-air-add', 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z', 'Add seed for QR air-gap', '') +
       row('kws-air-pair', 'M3 11h8V3H3v8zm2-6h4v4H5V5zm-2 16h8v-8H3v8zm2-6h4v4H5v-4zm8-12v8h8V3h-8zm6 6h-4V5h4v4zm0 10h2v2h-2zm-6-6h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2zm0-4h2v2h-2zm2 2h2v2h-2z', 'Pair with Hwallet', '') +
@@ -17392,12 +17393,19 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
       if (want) { toast('Passkeys on. Now pick Kwallet in Android\u2019s passkey settings'); setTimeout(function () { try { HarkNative.openPkSettings(); } catch (x) {} }, 700); }
       else toast('Passkeys off. Nothing was stored, so nothing is lost');
     };
+    if ($('kws-pkg')) $('kws-pkg').onclick = function () {   /* 3.99.57: Google PM or standalone for new passkeys */
+      tick(); var g = true; try { g = (localStorage.getItem('kw-pk-label') || 'google') !== 'standalone'; } catch (x) {}
+      try { localStorage.setItem('kw-pk-label', g ? 'standalone' : 'google'); } catch (x) { toast('Could not save'); return; }
+      try { FX.buzz(10); } catch (x) {} sync();
+      toast(g ? 'New passkeys show as Kwallet (standalone)' : 'New passkeys show as Google Password Manager');
+    };
     $('kws-hwpin').onclick = function () { tick(); if (window.KwHw) { KwHw.setReqPin(!KwHw.reqPin()); try { FX.buzz(10); } catch (x) {} } sync(); };
     document.addEventListener('kwallet-pinmode', sync);
   }
   function airL() { try { return window.KwAir ? KwAir.list() : []; } catch (x) { return []; } }   /* v3.99.14: sync() needs it too (Settings did not open) */
   function name(m) { for (var i = 0; i < TIMES.length; i++) if (TIMES[i][0] === m) return TIMES[i][1]; return ''; }
   function sync() {
+    if ($('kws-pkg')) { var pg = true; try { pg = (localStorage.getItem('kw-pk-label') || 'google') !== 'standalone'; } catch (x) {} $('kws-pkg').classList.toggle('on', pg); $('kws-pkg').setAttribute('aria-pressed', pg ? 'true' : 'false'); if ($('kws-pkg-s')) $('kws-pkg-s').textContent = pg ? 'On. Sites see Google Password Manager' : 'Off. Sites see a standalone passkey'; }   /* 3.99.57 */
     if (!ov) return;
     var m = cur(), on = m !== 'off' && has();
     if (on) lastOn = m;
@@ -26815,6 +26823,11 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     /* v3.99.55 (audit P3): all-zero authenticator ID (was Google Password Manager's). Only sent when a passkey is made, so
        passkeys made before keep signing in. */
     var AAGUID = 'ea9b8d664d011d213ce4b6b48cb575d4';   /* 3.99.56: Google Password Manager's again (Nabil, 2026-12-14); label only, attestation none */
+    /* 3.99.57: Settings > Passkeys > "Show as Google Password Manager" (one switch for all of Kwallet's Credential Manager
+       work). On (default) = Google PM's ID; off = standalone, the all-zero ID (no claim to be anyone, as 3.99.55). A phone
+       setting in localStorage 'kw-pk-label', never part of a key or a passkey: the passkeys themselves stay 0 bytes. */
+    var AAGUID_STANDALONE = '00000000000000000000000000000000';
+    function kwPkAaguid() { var v = 'google'; try { v = localStorage.getItem('kw-pk-label') || 'google'; } catch (e) {} return v === 'standalone' ? AAGUID_STANDALONE : AAGUID; }
     var P = (1n << 256n) - (1n << 224n) + (1n << 192n) + (1n << 96n) - 1n, N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
     var GX = BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), GY = BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5');
     var B = BigInt('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b');
@@ -26998,7 +27011,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       var d = key2(o.key, o.rpId, o.w), q = pub(d), cred = o.cred; d = 0n;
       if (!cred || cred.length !== PK2_LEN) throw new Error('bad credential id');
       /* AAGUID: Google PM's (3.99.53-3.99.54 and again since 3.99.56; zeros in 3.99.55), attestation none */
-      var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex(AAGUID), new Uint8Array([0, cred.length]), cred, cose(q)]);
+      var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex(kwPkAaguid()), new Uint8Array([0, cred.length]), cred, cose(q)]);
       var att = cat([new Uint8Array([0xa3]), cbText('fmt'), cbText('none'), cbText('attStmt'), new Uint8Array([0xa0]), cbText('authData'), cbBytes(ad)]);
       return { credId: b64u(cred), x: b64u(q.x), y: b64u(q.y), publicKey: b64u(spki(q)), cose: b64u(cose(q)), authData: b64u(ad), attestationObject: b64u(att) };
     }
@@ -27063,7 +27076,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       var d = key3(o.key, o.rpId, o.w), q = pub(d), cred = o.cred; d = 0n;
       if (!cred || cred.length !== PK2_LEN) throw new Error('bad credential id');
       /* AAGUID: Google PM's since 3.99.56, as v2; attestation none */
-      var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex(AAGUID), new Uint8Array([0, cred.length]), cred, cose(q)]);
+      var ad = cat([sha(te.encode(o.rpId)), new Uint8Array([o.uv === false ? 0x59 : 0x5d, 0, 0, 0, 0]), unhex(kwPkAaguid()), new Uint8Array([0, cred.length]), cred, cose(q)]);
       var att = cat([new Uint8Array([0xa3]), cbText('fmt'), cbText('none'), cbText('attStmt'), new Uint8Array([0xa0]), cbText('authData'), cbBytes(ad)]);
       return { credId: b64u(cred), x: b64u(q.x), y: b64u(q.y), publicKey: b64u(spki(q)), cose: b64u(cose(q)), authData: b64u(ad), attestationObject: b64u(att) };
     }

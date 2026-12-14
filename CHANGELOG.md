@@ -1,5 +1,11 @@
 # Changelog
 
+## Kwallet 3.99.57 / Hwallet 1.9.57 (beta, pre-release)
+
+- **Show as Google Password Manager (switch).** Settings > Passkeys now has one switch under Passkeys (beta), for all of Kwallet's Credential Manager work. On (default): new passkeys show as Google Password Manager. Off: standalone, the all-zero ID (as in 3.99.55). It is a phone setting, not passkey data: passkeys still store 0 bytes, and old passkeys keep their ID and keep signing in.
+- CI: audit check covers the switch.
+- Hwallet: version bump only.
+
 ## Kwallet 3.99.56 / Hwallet 1.9.56 (beta, pre-release)
 
 - **Passkeys show as Google Password Manager again.** New passkeys carry Google Password Manager's authenticator ID (ea9b8d66...), as in 3.99.53 and 3.99.54 (your choice, 2026-12-14). It is only a label sites may show; attestation stays none and nothing is stored. Passkeys made with 3.99.55 keep their zero ID and keep signing in.
