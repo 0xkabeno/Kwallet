@@ -26343,7 +26343,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
         var k2g = kwCaller() === KCM, accts = k2g ? kcmAccts() : [], ids2 = function (a) { var out = []; (Array.isArray(a) ? a : []).slice(0, 64).forEach(function (h) { var u = KwPasskey.ub64(h); if (!u) return; if (u.length === 21) { var i1 = KwPasskey.idxOf(u); if (i1 >= 1 && i1 <= PK_N) out.push({ i: i1, c: u }); } else if (u.length === KwPasskey.v2.LEN) { var o = null; for (var ai = 0; ai < accts.length && !o; ai++) o = KwPasskey.v2.open(accts[ai].addrs.icp, rp, u); if (!o && !accts.length) o = KwPasskey.v2.open(R.from, rp, u); out.push(o ? { i: o.t === 'slot' ? o.n : 0, c: u, w: o } : { i: 0, c: u, pend: true }); } }); return out; };
         /* v3.99.58: v4 (TextAuth): 160-byte IDs open after the unlock (pk4Sign); 21-byte v1 IDs still sign; no ID at all = the main passkey */
         var v4g = !k2g && +P.v === 4, ids4 = function (a) { var out = []; (Array.isArray(a) ? a : []).slice(0, 64).forEach(function (h) { var u = KwPasskey.ub64(h); if (!u) return; if (u.length === 21) { var i1 = KwPasskey.idxOf(u); if (i1 >= 1 && i1 <= PK_N) out.push({ i: i1, c: u }); } else if (u.length === KwPasskey.v4.LEN) out.push({ i: 0, c: u, pend: true }); }); return out; };
-        if (v4g) { DS.pk4 = { op: 'get' }; if (P.credId != null && P.credId !== '') tr = ids4([P.credId]); else if (Array.isArray(P.allow) && P.allow.length) tr = ids4(P.allow); else tr = [{ i: 0, c: null, main: true, pend: true }]; if (!tr.length) return 'The site asked for a passkey that is not in Kwallet.'; }
+        if (v4g) { DS.pk4 = { op: 'get' }; if (P.credId != null && P.credId !== '') tr = ids4([P.credId]); else if (Array.isArray(P.allow) && P.allow.length) tr = ids4(P.allow); else if ((P.slot | 0) === +P.slot && P.slot >= 1 && P.slot <= PK_N) tr = [{ i: +P.slot, c: null }]; else tr = [{ i: 0, c: null, main: true, pend: true }]; if (!tr.length) return 'The site asked for a passkey that is not in Kwallet.'; }
         else if (P.credId != null && P.credId !== '') { tr = k2g ? ids2([P.credId]) : slots([P.credId]); if (!tr.length) return k2g ? 'This passkey is not from this seed.' : 'This passkey is not from Kwallet.'; }
         else if (Array.isArray(P.allow) && P.allow.length) { tr = k2g ? ids2(P.allow) : slots(P.allow); if (!tr.length) return 'The site asked for a passkey that is not in Kwallet.'; }
         else if ((P.slot | 0) === +P.slot && P.slot >= 1 && P.slot <= PK_N) tr = k2g ? [{ i: +P.slot, c: null, less: true }] : [{ i: +P.slot, c: null }];   /* v3.99.54: username-less: the number is picked on this sheet (+ / -) */
@@ -27269,8 +27269,8 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
           r = V.assert({ R: R4, rpId: rp, w: w2, cred: t.c, authData: DS.pkAd, cdh: DS.pkCdh }); r.slot = 0; r.type = o.t; use = { v: 4, w: w2 };
           r.userHandle = o.t === 'extra' && o.uid && o.uid.length ? K.b64u(o.uid) : null;
           if (o.t === 'extra') { r.name = String(o.name || ''); r.created = +o.time || 0; }
-        } else if (t.c && t.c.length === 21) {
-          var a = K.assertH({ key: pk, rpId: rp, idx: t.i, cred: t.c, authData: DS.pkAd, cdh: DS.pkCdh });
+        } else if (t.i >= 1 && (!t.c || t.c.length === 21)) {   /* v1: by its ID, or by its number when TextAuth knows only that */
+          var a = K.assertH({ key: pk, rpId: rp, idx: t.i, cred: t.c || undefined, authData: DS.pkAd, cdh: DS.pkCdh });
           if (a) { r = a; r.slot = t.i; r.type = 'slot'; r.userHandle = null; use = { v: 1, key: pk, idx: t.i }; }
         }
       }
