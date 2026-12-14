@@ -194,7 +194,7 @@ jobs:
           [ "${K#*: }" = "${H#*: }" ] || { echo "::error::Kwallet and Hwallet must be signed with the same key"; exit 1; }
           # v3.99.55 (audit W2): a tagged release must carry Kwallet's permanent certificate (the one TextAuth pins)
           PIN=321d0a62108c5746b7a7c92d38353899ed3473aa0cfaa12b9529b2904f689e2b
-          GOT=$(echo "${K#*: }" | tr -d ' :' | tr 'A-F' 'a-f')
+          GOT=$(echo "$K" | grep -oE '[0-9a-fA-F]{64}' | tail -1 | tr 'A-F' 'a-f')
           echo "Kwallet certificate SHA-256: $GOT"
           if { [[ "$GITHUB_REF" == refs/tags/v* ]] || [ "${KW_SIGNED:-}" = 1 ]; } && [ "$GOT" != "$PIN" ]; then echo "::error::release certificate $GOT is not Kwallet's ($PIN)"; exit 1; fi
 
