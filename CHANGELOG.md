@@ -1,5 +1,17 @@
 # Changelog
 
+## Kwallet 3.99.54 / Hwallet 1.9.54 (beta, pre-release)
+
+Passkey fixes from the December 2026 audit (P1, P2) and the phantom passkey list. Still 0 bytes stored, still no internet.
+
+- **P2, passkeys can no longer be linked to your public address.** 3.99.53 sealed each passkey ID with a key made from the seed's public ICP address, so anyone who knew it could recognise your passkeys and read the name, user ID and date inside (signing keys were never exposed). New passkeys are v3: the ID is sealed with a secret from your seed (SHA-256 of the account's private key, then HMAC per site), with its own signing keys. Without your unlocked seed a v3 ID looks like random bytes.
+- **P1, passkeys never look lost when you pair or remove a seed.** At sign-in Kwallet tries every paired seed and address (v3, then v2, then v1) and signs with the one that made the passkey. New passkeys still come from the first paired seed.
+- **One "Kwallet passkey" entry** for username-less sign-in instead of #1 to #5. The sheet opens on #1; change the number there with - / +. A "Made with" switch rebuilds a passkey made with the 3.99.53 beta.
+- Because v3 IDs open only after the unlock, the name and date of a v3 passkey are read at Confirm, not shown before it.
+- Kept unchanged: v1 (3.99.52 and TextAuth) and v2 (3.99.53) readers and keys, so every existing passkey still signs in. TextAuth's passkeys are untouched. AAGUID stays Google Password Manager's (your choice).
+- CI: new ci/passkey3_check.sh runs the audit's tests 1 to 7 in headless Chrome, including passkeys made by the real 3.99.53 code (fetched from its tag) signing in with this version.
+- Hwallet: version bump only.
+
 ## Kwallet 3.99.53 / Hwallet 1.9.53 (beta, pre-release)
 
 - Passkeys (beta) v2, still 0 bytes stored, two kinds baked in and picked by the site's own request:

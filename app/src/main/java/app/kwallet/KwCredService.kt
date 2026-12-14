@@ -43,7 +43,6 @@ class KwCredService : CredentialProviderService() {
         const val EXTRA_SLOT = "slot"
         const val PK_N = 20   // same as the sign page's PK_N
         const val V2_LEN = 160   // v3.99.53: every v2 credential ID (slot or name) is 160 random-looking bytes
-        const val LIST_N = 5     // v3.99.53: username-less sign-in lists slots #1..#5 (nothing is stored, so no count is known)
         private val seq = AtomicInteger((System.currentTimeMillis() and 0xFFFF).toInt())
         fun nextCode(): Int = seq.incrementAndGet() and 0x7FFFFFFF
 
@@ -51,7 +50,8 @@ class KwCredService : CredentialProviderService() {
             Base64.decode(s.trimEnd('='), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
         } catch (_: Exception) { null }
 
-        /** v3.99.53: a v2 ID can only be read with the paired account, so here it is just "160 bytes, maybe Kwallet's" */
+        /** v3.99.53: a v2 / v3 ID can only be read with the paired account (v3: only after the unlock), so here it is just
+         *  "160 bytes, maybe Kwallet's" */
         fun maybeV2(id: String): Boolean = b64d(id)?.size == V2_LEN
 
         /** the passkey number inside a Kwallet v1 credential ID, or -1 when the ID is not Kwallet's */
@@ -106,8 +106,9 @@ class KwCredService : CredentialProviderService() {
                 if (allow != null) for (k in 0 until allow.length()) allow.optJSONObject(k)?.optString("id", "")?.takeIf { it.isNotEmpty() }?.let { ids.add(it) }
                 val ex = if (rpId.isNotEmpty()) mapOf(EXTRA_RP_ID to rpId) else emptyMap()
                 if (ids.isEmpty()) {
-                    /* username-less sign-in: the site names no passkey, so Kwallet lists the seed's slot passkeys #1..#LIST_N */
-                    for (n in 1..LIST_N) b.addCredentialEntry(PublicKeyCredentialEntry.Builder(this, "Passkey #$n", handoff(ACTION_GET, ex, n), opt)
+                    /* v3.99.54: username-less sign-in shows ONE entry. 3.99.53 listed #1..#5 although nothing is stored, so one
+                       passkey looked like five. Kwallet's sheet opens on #1 and the number is changed there (+ / -). */
+                    b.addCredentialEntry(PublicKeyCredentialEntry.Builder(this, "Kwallet passkey", handoff(ACTION_GET, ex, 1), opt)
                         .setDisplayName(if (rpId.isNotEmpty()) "Kwallet \u00b7 $rpId" else "Kwallet").build())
                     continue
                 }
