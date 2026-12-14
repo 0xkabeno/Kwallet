@@ -42,7 +42,7 @@ function between(a, b) { const i = W.indexOf(a), j = W.indexOf(b, i + 1); if (i 
         kBioOn: function () { return !!o.bio; },
         pinSheet: function (res) { setTimeout(function () { res(!!o.pinOk); }, 1); }
       };
-      env.HarkNative = window.HarkNative; env.KwLock = window.KwLock;
+      env.HarkNative = window.HarkNative; env.KwLock = window.KwLock; window.KwDB = env.KwDB;
       return mk(env).pkUserCheck();
     }
     ok(await scen({ dev: 'nolock' }) === 'nolock', 'P4: phone with no screen lock is not a user check');
