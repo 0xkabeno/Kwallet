@@ -1,5 +1,19 @@
 # Changelog
 
+## Kwallet 3.99.59 / Hwallet 1.9.59
+
+Built on 3.99.57 without the passkey provider (3.99.52-3.99.58 beta) and without v4 (3.99.58 beta).
+
+- **Kwallet is no longer a passkey provider.** With nothing stored it could not tell a site where you have a passkey from one where you don't, so it offered passkeys everywhere. Settings > Passkeys is gone. Kwallet keeps signing passkeys for TextAuth, exactly as before.
+- **No amber banner on signing sheets.** Passkey and other signing sheets no longer open with the yellow warning box; its lines are at the top of Details. Red banners stay: errors, known phishing or scam sites, another account.
+- **No counter on passkey requests (audit M4).**
+- **Hwallet: full isolation per seed and per address.** Balances, activity, history and swaps belong to the exact addresses they were read for. A fingerprint of those addresses sits next to each; if the addresses behind a wallet change (re-pair, edit, older build), that data is wiped and read live again instead of shown.
+- **Hwallet Monero (audit F1-F3).** Each address shows its own balance (the primary shows the whole wallet). A seed switch stops the old seed's sync loop, and only the open seed's state is ever saved. The last seed's balance is cleared on every switch.
+- **Hwallet re-pair (audit F4).** Editing a wallet with a different seed no longer keeps the old seed ID or its cached data.
+- **Hwallet wallet list (audit F6).** Monero never runs inside another seed's balance read.
+- **One-time cleanup.** The first start wipes every cached balance and saved Monero scan state, so anything mixed up by older builds is gone. Balances reload live; Monero rescans from its saved start.
+- CI: isolation and no-provider check.
+
 ## Kwallet 3.99.57 / Hwallet 1.9.57 (beta, pre-release)
 
 - **Show as Google Password Manager (switch).** Settings > Passkeys now has one switch under Passkeys (beta), for all of Kwallet's Credential Manager work. On (default): new passkeys show as Google Password Manager. Off: standalone, the all-zero ID (as in 3.99.55). It is a phone setting, not passkey data: passkeys still store 0 bytes, and old passkeys keep their ID and keep signing in.

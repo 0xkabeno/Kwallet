@@ -73,21 +73,13 @@ class HarkNative(
         true
     } catch (_: Exception) { false }
 
-    /** v3.99.52 (0-byte passkeys, beta): "na" before Android 14, else "on" / "off" (the provider component's state) */
+    /** v3.99.59: Kwallet is no longer a passkey provider, so the Settings > Passkeys section never shows */
     @JavascriptInterface
-    fun pkProvider(): String = if (Build.VERSION.SDK_INT < 34) "na" else try {
-        val st = ctx.packageManager.getComponentEnabledSetting(android.content.ComponentName(ctx.packageName, "app.kwallet.KwCredService"))
-        if (st == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED) "on" else "off"
-    } catch (_: Exception) { "off" }
+    fun pkProvider(): String = "na"
 
-    /** v3.99.52: turn Kwallet's passkey provider on or off. Off deletes nothing: there is nothing stored to delete. */
+    /** v3.99.59: kept for older pages; there is no provider to turn on */
     @JavascriptInterface
-    fun setPkProvider(on: Boolean): Boolean = if (Build.VERSION.SDK_INT < 34) false else try {
-        val pm = ctx.packageManager
-        val st = if (on) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        pm.setComponentEnabledSetting(android.content.ComponentName(ctx.packageName, "app.kwallet.KwCredService"), st, android.content.pm.PackageManager.DONT_KILL_APP)
-        true
-    } catch (_: Exception) { false }
+    fun setPkProvider(@Suppress("UNUSED_PARAMETER") on: Boolean): Boolean = false
 
     /** v3.99.52: Android's own passkey provider settings, where the user picks Kwallet (falls back to Settings) */
     @JavascriptInterface

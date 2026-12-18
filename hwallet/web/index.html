@@ -7978,7 +7978,7 @@ ${String(r)}`);Qn(t);for(let s=0;s<t.callbacks.length;s++){let i=r[s];i instance
    Holds public addresses only (plus the Monero view key). Reads balances from free public nodes,
    builds one transfer request at a time and asks Kwallet (offline, same phone) to sign it, then
    broadcasts. While Kwallet's sign page is open, Hwallet streams live fee / balance / price data to it. */
-var APP_VERSION = '1.9.57';   /* v1.9.21: version bump */
+var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
 (function () {
   'use strict';
   var BI = window.BigInt;
@@ -8180,15 +8180,37 @@ var APP_VERSION = '1.9.57';   /* v1.9.21: version bump */
     if (!W.some(function (w) { return w.id === WID; })) WID = W[0] ? W[0].id : '';
     C = jget('hw-cache', null) || {}; if (!C.px) C.px = {}; if (!C.ch) C.ch = {}; C.res = {};
     TOK = jget('hw-tokens', {}) || {}; META = jget('hw-tokmeta', {}) || {}; RCP = jget('hw-recips', []) || [];
+    /* v1.9.59 (isolation, audit F2/F3/F5): one-time purge of every cached balance and saved Monero scan state, which older
+       builds could have filled with another seed's or address's funds. Everything is read live again. */
+    try { if (!jget('hw-isofix59', 0)) { var ks59 = []; for (var i59 = 0; i59 < localStorage.length; i59++) { var k59 = localStorage.key(i59); if (k59 && (k59.indexOf('hw-bal:') === 0 || k59.indexOf('hw-xmr-st:') === 0 || k59.indexOf('hw-fp:') === 0)) ks59.push(k59); } ks59.forEach(function (k) { try { localStorage.removeItem(k); } catch (x) {} }); jset('hw-isofix59', 1); } } catch (e) {}
     try { if (!jget('hw-balfix36', 0)) { W.forEach(function (w) { var k = w.id; jset('hw-bal:' + k, {}); if (w.ai != null) jset('hw-bal:' + k + '~' + w.ai, {}); }); jset('hw-balfix36', 1); } } catch (e) {}   /* v1.9.36: cached balances may hold another seed's funds; reread live */
     useWallet(WID);
   }
   function curW() { for (var i = 0; i < W.length; i++) if (W[i].id === WID) return W[i]; return null; }
+  /* v1.9.59 (full isolation per seed and address, audit F4/F5): every store kept under a wallet key (balances, activity,
+     history, swaps) belongs to the exact addresses that key was made for. A fingerprint of those addresses sits next to it
+     ('hw-fp:<key>'); when the addresses behind a key change (a re-pair, an edit, a merge, an older build), that key's stores
+     are wiped instead of shown as this address's funds. */
+  function isoFp(a) {
+    a = a || {}; var s = Object.keys(a).filter(function (k) { return typeof a[k] === 'string' && !/^(label|name|xmrView|seedType|sid)$/.test(k); }).sort().map(function (k) { return k + '=' + a[k]; }).join('|') + '|#' + ((a.index | 0));
+    var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(16) + '.' + s.length;
+  }
+  var ISO_STORES = ['hw-bal:', 'hw-acts:', 'hw-hist:', 'hw-swaps:'];
+  function isoCheck(key, a) {
+    if (!key) return; var f = isoFp(a), o = '';
+    try { o = String(jget('hw-fp:' + key, '') || ''); } catch (e) {}
+    if (o === f) return;
+    if (o) ISO_STORES.forEach(function (p) { try { localStorage.removeItem(p + key); } catch (e) {} });
+    try { jset('hw-fp:' + key, f); } catch (e) {}
+  }
+  window.hwIsoFp = isoFp;
   function useWallet(id) {
     try { if (saveT) { clearTimeout(saveT); saveT = 0; jset('hw-bal:' + wk(), C.b); } } catch (e) {}   /* v1.9.36: the old seed's pending save goes to the old seed */
     try { busyR = {}; INARM = {}; } catch (e) {}   /* v1.9.36: the new seed refreshes at once; its first balances are a silent baseline (no old payments notified) */
     WID = id; var w = curW(); chOffLoad(w); if (w && !(chOffMap()[w.id])) chOffSave();   /* v1.8.29: this seed's own chain switches */
     A = w ? chainView(w.A) : {}; if (w) A.label = w.label;   /* v1.8.13: chains turned off are left out */
+    if (w) isoCheck(wk(), w.A);   /* v1.9.59: stores of other addresses never show here */
     C.b = jget('hw-bal:' + wk(), {}) || {}; C.res = {}; ACT = jget('hw-acts:' + wk(), []) || []; HIST = {}; jset('hw-wid', id);
     try { if (window.hwXmrWalletChanged) hwXmrWalletChanged(); } catch (e) {}
     try { if (A.icp && window.hwIiSync) hwIiSync('id.ai'); } catch (e) {}   /* v1.9.24: the selected seed's II names and dates, fetched live */
@@ -8399,7 +8421,7 @@ var APP_VERSION = '1.9.57';   /* v1.9.21: version bump */
   function accts(w) { return w && w.X ? Object.keys(w.X).sort(function (a, b) { return a - b; }) : [String((w && w.A && w.A.index) | 0)]; }
   function saveActs() { jset('hw-acts:' + wk(), ACT); try { actNative(); } catch (e) {} }
   var saveT = 0, HIST = {};
-  function saveCache() { clearTimeout(saveT); saveT = setTimeout(function () { var o = { px: C.px, ch: C.ch, pt: C.pt }; jset('hw-cache', o); jset('hw-bal:' + wk(), C.b); jset('hw-fast', FAST); }, 400); }
+  function saveCache() { clearTimeout(saveT); var k0 = wk(), w0 = WID, b0 = C.b; saveT = setTimeout(function () { var o = { px: C.px, ch: C.ch, pt: C.pt }; jset('hw-cache', o); if (WID === w0 && wk() === k0 && C.b === b0) jset('hw-bal:' + k0, b0); jset('hw-fast', FAST); }, 400); }   /* v1.9.59 (F5): the balances go to the key they were read for, or nowhere
   function hasAny() { return CH.some(function (c) { return !!A[c.id]; }); }
 
   /* ---------- network: native (no CORS limits) or browser fetch ---------- */
@@ -10162,7 +10184,7 @@ var APP_VERSION = '1.9.57';   /* v1.9.21: version bump */
     return { on: on, off: off };
   }
   function wbNets(off) { return EVM_ALL.filter(function (n) { return !off['evm:' + n.id] && EVMBY[n.id]; }); }
-  function wbBal(w) { return w.id === WID ? C.b : (jget('hw-bal:' + wk(w), {}) || {}); }
+  function wbBal(w) { if (w.id === WID) return C.b; isoCheck(wk(w), w.A); return jget('hw-bal:' + wk(w), {}) || {}; }   /* v1.9.59 */
   /* USD per chain / per EVM network from a balance set, at live prices (assets() reads C.b: swapped only for this sync call) */
   function wbVal(w, b) {
     var cs = wbChains(w), keep = C.b, r = { tot: 0, per: {}, net: {}, known: false };
@@ -10228,12 +10250,13 @@ var APP_VERSION = '1.9.57';   /* v1.9.21: version bump */
     if (!w || w.id === WID) return Promise.resolve();
     if (WBF[w.id]) return WBF[w.id];
     try { if (window.hwLite && hwLite()) return Promise.resolve(); } catch (e) {}
+    isoCheck(wk(w), w.A);   /* v1.9.59 */
     var key = wk(w), cs = wbChains(w), view = {}, b = {}, prev = jget('hw-bal:' + key, {}) || {}, jobs = [], res = {};
     Object.keys(prev).forEach(function (k) { b[k] = prev[k]; });
     Object.keys(w.A || {}).forEach(function (k) { var c = chainOfKey(k); if (c && cs.off[c]) return; view[k] = w.A[k]; });
     function one(fn, arg, slot) {
       var kA = A, kB = C.b, kR = C.res, p;
-      try { A = view; C.b = b; C.res = res; p = fn(arg); } catch (e) { p = Promise.reject(e); } finally { A = kA; C.b = kB; C.res = kR; }
+      try { window.hwSwapping = 1; A = view; C.b = b; C.res = res; p = fn(arg); } catch (e) { p = Promise.reject(e); } finally { A = kA; C.b = kB; C.res = kR; window.hwSwapping = 0; }   /* v1.9.59 (F6) */
       jobs.push(Promise.resolve(p).then(function (o) { if (o) { b[slot] = o; keep(slot, o); } }, function () {}));
     }
     /* each chain lands on its own (a slow node never holds the others back); not once the seed is open or gone */
@@ -10329,7 +10352,7 @@ var APP_VERSION = '1.9.57';   /* v1.9.21: version bump */
       ov.querySelector('[data-ed]').onclick = function () { close(); if (w.id !== WID) switchWallet(w.id); go({ v: 'setup', edit: 1 }); };
       var cid = ov.querySelector('[data-cid]'); if (cid) cid.onclick = function () { copy(sidFmt(w.A.sid)).then(function () { toast('Seed ID copied'); buzz(8); }); };
       ov.querySelectorAll('[data-arm-acc]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var n = b.getAttribute('data-arm-acc'); if (!w.X || !w.X[n] || String(w.ai) === n) return;
-        delete w.X[n]; ['hw-bal:', 'hw-acts:', 'hw-hist:', 'hw-swaps:'].forEach(function (k) { try { localStorage.removeItem(k + w.id + '~' + n); } catch (x) {} }); saveWallets(); var sp = b.parentNode; if (sp) sp.remove(); toast('Address ' + n + ' removed'); buzz(8); }; });
+        delete w.X[n]; ['hw-bal:', 'hw-acts:', 'hw-hist:', 'hw-swaps:', 'hw-fp:'].forEach(function (k) { try { localStorage.removeItem(k + w.id + '~' + n); } catch (x) {} }); saveWallets(); var sp = b.parentNode; if (sp) sp.remove(); toast('Address ' + n + ' removed'); buzz(8); }; });
       var rm = ov.querySelector('[data-rm]');
       rm.onclick = function () {
         if (rm.getAttribute('data-arm') !== '1') { rm.setAttribute('data-arm', '1'); rm.lastChild.textContent = ' Tap again to remove'; buzz([20, 30, 20]); return; }
@@ -10436,7 +10459,7 @@ var APP_VERSION = '1.9.57';   /* v1.9.21: version bump */
     if (hitS) hit = hitS;
     if (V.edit && curW()) hit = curW();
     if (hit && !na.sid && hit.A && hit.A.sid && !V.edit) na.sid = hit.A.sid;
-    if (V.edit && hit && hit.A && hit.A.sid && !na.sid) na.sid = hit.A.sid;
+    if (V.edit && hit && hit.A && hit.A.sid && !na.sid && hitSeed(hit, na)) na.sid = hit.A.sid;   /* v1.9.59 (F4): only the same seed keeps its seed ID */
     if (hit) {
       /* v1.8.4: a refresh never loses what this wallet already had (Monero view key, scan start) when the new pairing lacks it */
       var o = hit.A || {}; if (!na.xmrView && o.xmrView && na.xmr && na.xmr === o.xmr) { na.xmrView = o.xmrView; if (!na.xmrPrimary && o.xmrPrimary) na.xmrPrimary = o.xmrPrimary; if (!na.xmrHeight && o.xmrHeight) na.xmrHeight = o.xmrHeight; }
@@ -18833,17 +18856,19 @@ window.hwCrashPrompt = crashPrompt;
   /* resolves when the wallet reached the chain tip (or the user paused it); progress comes from the 1 s status poll.
      The balance is refreshed every 30 s on the way so incoming funds show before the sync ends. */
   function xnSync() {
+    var g0 = XS.gen | 0, k0 = XS.key;   /* v1.9.59 (F2): this loop belongs to this seed; a switch ends it */
     return xn('resume', {}, 60000).then(function () {
       return new Promise(function (res) {
         var n = 0;
         (function tick() {
+          if ((XS.gen | 0) !== g0 || XS.key !== k0) { res(null); return; }
           var s = xnStatus();
           if (!s || !s.open) { XS.busy = false; setTimeout(function () { xmrSync(true); }, 900); res({ busy: true }); return; }
           XS.nst = s;
           var done = !!s.synced;
           xmrProg({ h: s.h, start: s.start, end: s.dh, pct: done ? 1 : s.pct, left: s.left, bps: s.bps, eta: s.eta, done: done, nat: 1, err: s.err, node: s.node });
           if (done || s.paused) { xn('state', {}, 120000).then(function (st) { if (st && s.paused) st.paused = 1; res(st); }, function () { res(XS.st); }); return; }
-          if (++n % 30 === 0) xn('state', {}, 120000).then(function (st) { if (st) xmrApply(st, true); }, function () {});
+          if (++n % 30 === 0) xn('state', {}, 120000).then(function (st) { if (st && (XS.gen | 0) === g0 && XS.key === k0) xmrApply(st, true); }, function () {});
           setTimeout(tick, document.hidden ? 5000 : 1000);
         })();
       });
@@ -18856,13 +18881,26 @@ window.hwCrashPrompt = crashPrompt;
   }
   function xmrLeftTxt() { var l = xmrLeft(); return l != null ? l.toLocaleString('en-US') + ' block' + (l === 1 ? '' : 's') + ' left' : 'still syncing'; }
   window.hwXmrSyncing = xmrSyncing;
-  function xeStop() { if (xnOn()) { Object.keys(XN.cb).forEach(function (k) { try { XN.cb[k].rej(new Error('stopped')); } catch (e) {} clearTimeout(XN.cb[k].t); }); XN.cb = {}; XS.opened = ''; XS.busy = false; return; } if (XS.w) { try { XS.w.terminate(); } catch (e) {} } Object.keys(XS.q).forEach(function (k) { try { XS.q[k].rej(new Error('stopped')); } catch (e) {} }); XS.q = {}; XS.w = null; XS.ready = null; XS.opened = ''; XS.busy = false; }
+  function xeStop() { XS.gen = (XS.gen | 0) + 1;   /* v1.9.59 (F2): every running loop of the old seed stops */
+    if (xnOn()) { Object.keys(XN.cb).forEach(function (k) { try { XN.cb[k].rej(new Error('stopped')); } catch (e) {} clearTimeout(XN.cb[k].t); }); XN.cb = {}; XS.opened = ''; XS.busy = false; return; } if (XS.w) { try { XS.w.terminate(); } catch (e) {} } Object.keys(XS.q).forEach(function (k) { try { XS.q[k].rej(new Error('stopped')); } catch (e) {} }); XS.q = {}; XS.w = null; XS.ready = null; XS.opened = ''; XS.busy = false; }
 
   /* ---------- state on screen ---------- */
   function xmrStKey() { return 'hw-xmr-st:' + xmrPrimary(); }
+  /* v1.9.59 (audit F1): the balance of the address on screen: the whole wallet on the primary address, a subaddress's own
+     balance on that subaddress (0 when the scan has not seen it) */
+  function xmrShown(st) {
+    var a = String(A.xmr || ''), p = xmrPrimary();
+    if (!st) return null;
+    if (!a || a === p) return { n: st.bal, unl: st.unl };
+    var n = 0n, u = 0n, hit = false;
+    (st.subs || []).forEach(function (x) { if (x && x.a === a) { hit = true; try { n += BigInt(x.b || '0'); u += BigInt(x.ub != null ? x.ub : (x.b || '0')); } catch (e) {} } });
+    return hit ? { n: n.toString(), unl: u.toString() } : { n: '0', unl: '0' };
+  }
   function xmrLoadSt() {
-    var k = xmrPrimary(); if (XS.key === k) return; XS.key = k; XS.st = null; XS.prog = null; XS.err = ''; XS.fails = 0;
-    if (!k) return; var s = jget(xmrStKey(), null); if (s && s.bal != null) { XS.st = s; C.b.xmr = { n: s.bal, unl: s.unl, at: s.at }; xmrClamp(s); }
+    if (window.hwSwapping) return;   /* v1.9.59 (F6): never inside another seed's balance read */
+    var k = xmrPrimary(); if (XS.key === k) return; XS.key = k; XS.st = null; XS.prog = null; XS.err = ''; XS.fails = 0; XS.gen = (XS.gen | 0) + 1;
+    delete C.b.xmr;   /* v1.9.59 (F3): never the last seed's or address's Monero */
+    if (!k) return; var s = jget(xmrStKey(), null); if (s && s.bal != null) { XS.st = s; var sh = xmrShown(s); C.b.xmr = { n: sh.n, unl: sh.unl, at: s.at }; xmrClamp(s); }
   }
   function xmrProg(p) {
     XS.prog = p; var el = $('xmrsync'); if (el) el.innerHTML = xmrSyncInner();
@@ -18911,9 +18949,12 @@ window.hwCrashPrompt = crashPrompt;
     } catch (e) {}
   }
   function xmrApply(st, fresh) {
-    if (!st) return;
+    if (!st || window.hwSwapping) return;
+    /* v1.9.59 (audit F2): only the open seed's own state: the engine's address (when it says one) and the key on screen */
+    var p0 = xmrPrimary(); if (!p0 || XS.key !== p0) return;
+    if (st.address && String(st.address) !== p0) return;
     var prev = XS.st; XS.st = st; XS.err = ''; XS.fails = 0;
-    C.b.xmr = { n: st.bal, unl: st.unl, at: st.at || Date.now() }; xmrClamp(st);
+    var sh = xmrShown(st); C.b.xmr = { n: sh.n, unl: sh.unl, at: st.at || Date.now() }; xmrClamp(st);
     var keep = Object.assign({}, st, { txs: (st.txs || []).slice(0, 120) }); jset(xmrStKey(), keep); saveCache();
     /* activity rows (native cache) + incoming notifications */
     var items = xmrItems(st); try { actStore(items); } catch (e) {}

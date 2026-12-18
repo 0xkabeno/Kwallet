@@ -13179,7 +13179,7 @@ let currentNetwork = 'eth';
 let currentMnemonic = '';
 let currentSeedType = 'bip39'; // 'bip39' | 'xmr' | 'poly'
 let currentPassphrase = ''; // optional BIP39 passphrase ("25th word"); '' = standard wallet
-const APP_VERSION = '3.99.57';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
+const APP_VERSION = '3.99.59';   /* v1.9.21: version bump (gradle derives versionName 3.99.22 / versionCode 39922 from this) */
 const APP_BUILD = '2026-10-15';
 let derivedRows = [];
 let copiedState = {};
@@ -25285,7 +25285,9 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     if (S.tok && !trust) det += kv('Balance', fmt(c.bal, S.dec, 6) + ' ' + esc(S.sym), after != null ? 'After: ' + fmt(after, S.dec, 6) + ' ' + esc(S.sym) : '');
     det += kv(S.tok && !trust ? 'Gas balance' : 'Balance', fmt(c.gbal, S.gdec, 6) + ' ' + esc(S.gsym), (!S.tok || trust) && after != null ? 'After: ' + fmt(after, S.gdec, 6) + ' ' + esc(S.gsym) + (stake && kind === 'trx-freeze' ? ' liquid' : '') : '');
     if (S.c === 'xrp' && R.xrp && U(R.xrp.reserve)) det += kv('Reserve', fmt(U(R.xrp.reserve), 6, 6) + ' XRP', trust ? 'A trust line adds 0.2 XRP to it' : 'Stays locked on the ledger');
-    var body = HWP.topBar(S.info.name, nic) + HWP.headOwn(kwCaller() === TEXTAUTH ? 'Request from TextAuth' : 'Request from Hwallet') + HWP.title(KINDS[kind] || 'Send') + notes + HWP.warns(warnsL, !!c.err) + main +
+    /* v3.99.59 (Nabil): no amber banner on signing sheets; its lines move into Details. Errors keep their red banner. */
+    var wTop = c.err ? HWP.warns(warnsL, true) : ''; if (!c.err && warnsL.length) det = warnsL.map(function (w) { return '<div class="hp-note">' + w + '</div>'; }).join('') + det;
+    var body = HWP.topBar(S.info.name, nic) + HWP.headOwn(kwCaller() === TEXTAUTH ? 'Request from TextAuth' : 'Request from Hwallet') + HWP.title(KINDS[kind] || 'Send') + notes + wTop + main +
       infos.map(function (t) { return HWP.cap(t); }).join('') + HWP.details(det, S.detOpen, 'kss-det');
     var sc = $('kss-sc'), top = sc ? sc.scrollTop : 0;
     if (!$('kss-foot')) {
@@ -26138,7 +26140,7 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
       if (!rm2.err) { var T2 = rm2.T; delete T2.jito; if (c === 'sol' && !(DS.view.cbL >= 0)) delete T2.cul; R.cfTxt = T2; DS.level = 'custom'; DS.tier = null; DS.man = fm2; DS.manSaved = true; cfParse(); if (R.cf && R.cf.bad) { DS.level = lv1; delete R.cfTxt; R.cf = null; DS.man = null; DS.manSaved = false; } } else DS.manWarn = String(rm2.err || '');
     } catch (e) {} }
     lastFeed = Date.now(); DS.total = Math.max(1000, R.expires - Date.now());
-    pairSeen(R, c, inf, rec);   /* pk39 B28 (dApp) */
+    if (!PKM[m]) pairSeen(R, c, inf, rec);   /* pk39 B28 (dApp); v3.99.59 (audit M4): passkey requests leave no counter or time stamp */
     mount(); dappDraw(); arm(800);
     setInterval(tickLive, 1000); setInterval(tickExp, 250);
     /* v3.99.22: reading identity names is read-only (each passkey signs one identity_info, nothing moves or changes): it runs with no sheet */
@@ -27739,7 +27741,11 @@ Given value: ${n.toString()}`);this[e]=new mn(e,n,this.ordinalWidth),this[n.toSt
     if (c.err) warnsL.unshift(esc(c.err));
     var tl = R.trust === 'bad' ? 'bad' : R.trust === 'ok' ? 'ok' : 'unk';
     /* risks first: right under the title, above the amounts (a phishing sign-in must never sit below the fold) */
-    body += notes + HWP.warns(warnsL, tl === 'bad' || !!c.err || warnsL.some(function (w) { return /phishing|Known scam|another account/.test(w); })) + main + HWP.trust(tl, R.trustText ? String(R.trustText).slice(0, 80) : '') + HWP.details(det, DS.detOpen, 'kss-det');
+    /* v3.99.59 (Nabil): no amber banner on signing sheets (passkeys included); its lines move into Details. Only red ones stay:
+       an error, a known phishing / scam site, or another account. */
+    var wBad = tl === 'bad' || !!c.err || warnsL.some(function (w) { return /phishing|Known scam|another account/.test(w); });
+    var wTop = wBad ? HWP.warns(warnsL, true) : ''; if (!wBad && warnsL.length) det = warnsL.map(function (w) { return '<div class="hp-note">' + w + '</div>'; }).join('') + det;
+    body += notes + wTop + main + HWP.trust(tl, R.trustText ? String(R.trustText).slice(0, 80) : '') + HWP.details(det, DS.detOpen, 'kss-det');
     var sc = $('kss-sc'), top = sc ? sc.scrollTop : 0;
     if (!$('kss-foot')) {
       page.innerHTML = '<div class="hp-sheet kss-hp">' + HWP.sheet(body, HWP.foot({ col: true, no: 'Cancel', ok: m === 'kw_nearAccount' || m === 'xrpl_getPublicKey' || m === 'btc_getPublicKey' || m === 'cardano_getPubKeys' ? 'Share' : 'Confirm', okId: 'kss-go', noId: 'kss-no', disabled: true, hint: '' })) + '</div>';
