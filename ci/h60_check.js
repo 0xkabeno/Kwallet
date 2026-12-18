@@ -4,7 +4,7 @@
 const fs = require('fs');
 const H = fs.readFileSync('hwallet/web/index.html', 'utf8'), A = fs.readFileSync('hwallet/app/src/main/java/app/hwallet/HwActivity.kt', 'utf8');
 let bad = [], n = 0; function ok(c, m) { n++; if (!c) bad.push(m); }
-function cut(name) { const i = H.indexOf('function ' + name + '('); if (i < 0) throw new Error('missing ' + name); let d = 0, j = H.indexOf('{', i); for (; j < H.length; j++) { if (H[j] === '{') d++; else if (H[j] === '}' && --d === 0) break; } return H.slice(i, j + 1); }
+function cut(name) { const i = H.indexOf('\n  function ' + name + '('); if (i < 0) throw new Error('missing ' + name); let d = 0, j = H.indexOf('{', i); for (; j < H.length; j++) { if (H[j] === '{') d++; else if (H[j] === '}' && --d === 0) break; } return H.slice(i, j + 1); }
 /* chain switches: run chOffSave / chOffLoad / chOffDrop with a fake store */
 const store = {};
 const env = new Function('store', `
