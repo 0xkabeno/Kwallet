@@ -2,7 +2,7 @@
 
 ## Kwallet 3.99.61 / Hwallet 1.9.61
 
-- **Hwallet: the screen block is gone.** Hwallet shows in recents again and can be screenshotted or recorded. Seed and key screens are not hidden any more either.
+- **Hwallet: the screen block is gone.** Hwallet shows in recents again and can be screenshotted or recorded. Hwallet holds no seed or key (K signs), so nothing secret is shown.
 - Kwallet 3.99.61: version bump only. K keeps its own screen block.
 
 ## Kwallet 3.99.60 / Hwallet 1.9.60
