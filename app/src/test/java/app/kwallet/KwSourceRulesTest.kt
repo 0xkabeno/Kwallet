@@ -31,7 +31,7 @@ class KwSourceRulesTest {
             val made = Regex("AlertDialog\\.Builder|Dialog\\(|PopupWindow\\(").findAll(t).count()
             if (made > 0) assertTrue("${f.name}: dialogs go through KwSecure.dialog", Regex("KwSecure\\.dialog\\(").findAll(t).count() >= Regex("\\.create\\(\\)|Dialog\\(|PopupWindow\\(").findAll(t).count())
         }
-        assertTrue("incognito keyboard", src("app/src/main/java/app/kwallet/KwWebView.kt").contains("IME_FLAG_NO_PERSONALIZED_LEARNING"))
+        assertTrue("incognito keyboard", src("app/src/main/java/app/kwallet/ui/KwIncognitoInput.kt").contains("IME_FLAG_NO_PERSONALIZED_LEARNING"))
     }
 
     @Test fun pairingAnswerHasNoKeysAndOldKeyExportIsRefused() {

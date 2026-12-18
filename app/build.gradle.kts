@@ -47,7 +47,7 @@ android {
     }
 
     sourceSets {
-        getByName("main") { assets.srcDirs("src/main/assets", "../web") }
+        getByName("main") { assets.srcDirs("src/main/assets") }
     }
 
     compileOptions {
@@ -55,16 +55,31 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { buildConfig = true }
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.14"
+    }
     lint { abortOnError = false; checkReleaseBuilds = false }
     packaging { resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/OSGI-INF/MANIFEST.MF") }
-    testOptions { unitTests.isReturnDefaultValues = true }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.2")
-    implementation("androidx.webkit:webkit:1.11.0")
+    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.biometric:biometric:1.1.0")
     // v3.99.52: 0-byte passkeys (beta), Kwallet's own Credential Manager provider (API 34+). Pure on-device, no network
@@ -75,9 +90,13 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.3.4")
     implementation("androidx.camera:camera-view:1.3.4")
     implementation("com.google.zxing:core:3.5.3")
+    // Headless JS runtime (no WebView) exclusively for the Monero wallet2 WASM offline tx signer (assets/xmr/hwxmr.js)
+    implementation("androidx.javascriptengine:javascriptengine:1.0.0-beta01")
     // v3.99.50: TextAuth engine signatures (Ed25519 for the vault ICP identity, secp256k1 for BIP-340 Nostr), pure Java, offline
     // v3.99.51: 1.80 for ML-KEM-768 (FIPS 203), the post-quantum half of the engine slot wrap
     implementation("org.bouncycastle:bcprov-jdk18on:1.80")
-    // v3.99.50: JVM unit tests of the engine (KwEngineCoreTest) and the capture / clipboard source rules
+    // v3.99.50: JVM & Robolectric unit tests
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("androidx.test:core:1.6.1")
 }
