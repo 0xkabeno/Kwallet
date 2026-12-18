@@ -12,7 +12,7 @@ ok(N.includes('fun pkProvider(): String = "na"'), 'K: Settings > Passkeys never 
 ok(K.includes("if (!PKM[m]) pairSeen(R, c, inf, rec);"), 'K: M4 no counter on passkey requests');
 ok(K.includes("var wTop = wBad ? HWP.warns(warnsL, true) : '';") && K.includes("var wTop = c.err ? HWP.warns(warnsL, true) : '';"), 'K: amber banners moved into Details, red ones stay');
 ok(!/HWP\.warns\(warnsL, (tl ===|!!c\.err\))/.test(K), 'K: no amber warns() left on the two signing sheets');
-ok(/const APP_VERSION = '3\.99\.59';/.test(K) && /var APP_VERSION = '1\.9\.59';/.test(H), 'versions 3.99.59 / 1.9.59');
+ok(/const APP_VERSION = '3\.99\.(59|[6-9]\d)';/.test(K) && /var APP_VERSION = '1\.9\.(59|[6-9]\d)';/.test(H), 'versions 3.99.59+ / 1.9.59+');
 /* Hwallet isolation */
 ok(H.includes("jset('hw-isofix59', 1)") && H.includes("k59.indexOf('hw-xmr-st:') === 0"), 'H: one-time purge of cached balances + Monero state');
 ok(H.includes('if (w) isoCheck(wk(), w.A);') && H.includes('isoCheck(wk(w), w.A); return jget') && H.includes("    isoCheck(wk(w), w.A);   /* v1.9.59 */"), 'H: every store checked against its addresses (open wallet + list)');

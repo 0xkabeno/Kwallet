@@ -1,5 +1,12 @@
 # Changelog
 
+## Kwallet 3.99.60 / Hwallet 1.9.60
+
+- **Hwallet: chains are switched per seed and per address.** Turning a chain off on one address no longer touches the seed's other addresses or any other seed. A new seed or address starts with every chain on; an address keeps the switches its seed had before, once.
+- **Hwallet: sort button** on the Chains header, beside ⋮: Default, Value, Name or 24h change, saved per seed and address. Pinned rows stay on top.
+- **Hwallet: script errors are kept in Settings → About → Crash log** (as notes, at most 5 per launch), so a random stop can be traced. Send the log after the next one.
+- Kwallet 3.99.60: version bump only.
+
 ## Kwallet 3.99.59 / Hwallet 1.9.59
 
 Built on 3.99.57 without the passkey provider (3.99.52-3.99.58 beta) and without v4 (3.99.58 beta).

@@ -7978,7 +7978,16 @@ ${String(r)}`);Qn(t);for(let s=0;s<t.callbacks.length;s++){let i=r[s];i instance
    Holds public addresses only (plus the Monero view key). Reads balances from free public nodes,
    builds one transfer request at a time and asks Kwallet (offline, same phone) to sign it, then
    broadcasts. While Kwallet's sign page is open, Hwallet streams live fee / balance / price data to it. */
-var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
+var APP_VERSION = '1.9.60';
+/* v1.9.60: script errors go to Settings > About > Crash log as notes (at most 5 per launch), so a random stop can be traced */
+(function () {
+  var n = 0;
+  function rec(t) { try { if (n >= 5 || !(window.HwNative && HwNative.jsError)) return; n++; HwNative.jsError(String(t).slice(0, 4000)); } catch (e) {} }
+  try {
+    window.addEventListener('error', function (e) { rec((e && e.message || 'error') + (e && e.filename ? ' @ ' + String(e.filename).split('/').pop() + ':' + e.lineno + ':' + e.colno : '') + (e && e.error && e.error.stack ? '\n' + e.error.stack : '')); });
+    window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; rec('unhandled promise: ' + (r && (r.stack || r.message) || String(r))); });
+  } catch (e) {}
+})();   /* v1.9.21: version bump */
 (function () {
   'use strict';
   var BI = window.BigInt;
@@ -8151,9 +8160,15 @@ var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
      start all on (that is what sent a Monero-only seed back to "Pair" and crashed it). */
   var CHOFF_G = (function () { var o = {}; Object.keys(CHOFF).forEach(function (k) { o[k] = CHOFF[k]; }); return o; })();
   function chOffMap() { var m = jget('hw-chains-off-w', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
-  function chOffSave() { if (!WID) return; var m = chOffMap(), o = {}; Object.keys(CHOFF).forEach(function (k) { if (CHOFF[k]) o[k] = true; }); m[WID] = o; jset('hw-chains-off-w', m); }
+  /* v1.9.60: per seed AND per address. The key is wk(w): the seed id for its first address, 'seedId~n' for address n, so
+     turning a chain off on one address never touches another address or another seed. An address with no entry yet takes
+     its seed's 1.9.59 switches once (the seed-wide entry, so nothing the user set is lost), and a seed with none starts all
+     on: the old app-wide switches (hw-chains-off) are never applied to a new seed or address any more. */
+  function chOffSave() { if (!WID) return; var m = chOffMap(), o = {}; Object.keys(CHOFF).forEach(function (k) { if (CHOFF[k]) o[k] = true; }); m[wk()] = o; jset('hw-chains-off-w', m); }
+  function chOffDrop(m, id) { Object.keys(m).forEach(function (k) { if (k === id || k.indexOf(id + '~') === 0) delete m[k]; }); }
   function chOffLoad(w) {
-    var m = chOffMap(), src = w && m[w.id] && typeof m[w.id] === 'object' ? m[w.id] : CHOFF_G;
+    var m = chOffMap(), key = w ? wk(w) : '', ok = function (x) { return x && typeof x === 'object' && !Array.isArray(x); };
+    var src = !w ? CHOFF_G : ok(m[key]) ? m[key] : ok(m[w.id]) ? m[w.id] : {};
     Object.keys(CHOFF).forEach(function (k) { delete CHOFF[k]; }); Object.keys(src).forEach(function (k) { if (src[k]) CHOFF[k] = true; });
     if (w && w.A) {
       var has = Object.keys(w.A).some(function (k) { return !!chainOfKey(k) && w.A[k]; }), vis = chainView(w.A);
@@ -8208,7 +8223,7 @@ var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
   function useWallet(id) {
     try { if (saveT) { clearTimeout(saveT); saveT = 0; jset('hw-bal:' + wk(), C.b); } } catch (e) {}   /* v1.9.36: the old seed's pending save goes to the old seed */
     try { busyR = {}; INARM = {}; } catch (e) {}   /* v1.9.36: the new seed refreshes at once; its first balances are a silent baseline (no old payments notified) */
-    WID = id; var w = curW(); chOffLoad(w); if (w && !(chOffMap()[w.id])) chOffSave();   /* v1.8.29: this seed's own chain switches */
+    WID = id; var w = curW(); chOffLoad(w); if (w && !(chOffMap()[wk(w)])) chOffSave();   /* v1.8.29: this seed's own chain switches; v1.9.60: this address's own */
     A = w ? chainView(w.A) : {}; if (w) A.label = w.label;   /* v1.8.13: chains turned off are left out */
     if (w) isoCheck(wk(), w.A);   /* v1.9.59: stores of other addresses never show here */
     C.b = jget('hw-bal:' + wk(), {}) || {}; C.res = {}; ACT = jget('hw-acts:' + wk(), []) || []; HIST = {}; jset('hw-wid', id);
@@ -8286,7 +8301,7 @@ var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
     });
     jset('hw-wallets', out); res.left = out.length;
     if (ids[wid]) jset('hw-wid', out[0] ? out[0].id : '');
-    try { var cm = jget('hw-chains-off-w', {}); if (cm && typeof cm === 'object') { res.ids.forEach(function (id) { delete cm[id]; }); jset('hw-chains-off-w', cm); } var co = coinOffMap(); res.ids.forEach(function (id) { delete co[id]; }); jset('hw-coinoff-w', co); } catch (e) {}
+    try { var cm = jget('hw-chains-off-w', {}); if (cm && typeof cm === 'object') { res.ids.forEach(function (id) { chOffDrop(cm, id); }); jset('hw-chains-off-w', cm); } var co = coinOffMap(); res.ids.forEach(function (id) { delete co[id]; }); jset('hw-coinoff-w', co); } catch (e) {}
     try { var R = jget('hw-recips', []); if (Array.isArray(R)) jset('hw-recips', out.length ? R.filter(function (a) { return !rc[String(a).toLowerCase()]; }) : []); } catch (e) {}
     /* the sites in the Browser saw the erased wallet's addresses: they connect again when the user asks */
     if (res.active || !out.length) { try { jset('hw-br-sites', {}); BRSM = null; BRSMF = false; } catch (e) {} }
@@ -9815,8 +9830,32 @@ var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
     out = out.filter(function (x) { if (HD.indexOf(x.id) >= 0 && PN.indexOf(x.id) < 0) { HOMEHID.push(x); return false; } return true; });
     extra.sort(function (a, b) { var pa = PN.indexOf(a.id) >= 0, pb = PN.indexOf(b.id) >= 0; if (pa !== pb) return pa ? -1 : 1; return usdOf(b.r) - usdOf(a.r); });
     var pins = out.concat(extra).filter(function (x) { return PN.indexOf(x.id) >= 0; }), rest = out.concat(extra).filter(function (x) { return PN.indexOf(x.id) < 0; });
-    return pins.concat(rest);
+    return hsortRows(pins).concat(hsortRows(rest));   /* v1.9.60: the order picked with the sort button (pinned rows stay on top) */
   }
+  /* v1.9.60: home list order, per seed + address (wk), saved in hw-sort-w = { key: 'def' | 'val' | 'name' | 'chg' } */
+  var HSORT = [['def', 'Default', 'Coins first, then tokens by value'], ['val', 'Value', 'Highest value first'], ['name', 'Name', 'A to Z'], ['chg', '24h change', 'Biggest gainers first']];
+  function hsortMap() { var m = jget('hw-sort-w', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  function hsortMode() { var v = hsortMap()[wk()]; return v === 'val' || v === 'name' || v === 'chg' ? v : 'def'; }
+  function hsortName(x) { return String(x.r.gas && x.ch !== 'eth' ? coinName(x.ch) : x.r.n || x.r.s || '').toLowerCase(); }
+  function hsortRows(L) {
+    var m = hsortMode(); if (m === 'def') return L;
+    var I = L.map(function (x, i) { return { x: x, i: i }; });
+    I.sort(function (a, b) {
+      var d = 0;
+      if (m === 'val') d = (usdOf(b.x.r) || 0) - (usdOf(a.x.r) || 0);
+      else if (m === 'name') d = hsortName(a.x) < hsortName(b.x) ? -1 : hsortName(a.x) > hsortName(b.x) ? 1 : 0;
+      else { var pa = a.x.r.cg ? pct(a.x.r.cg) : null, pb = b.x.r.cg ? pct(b.x.r.cg) : null; d = pa == null && pb == null ? 0 : pa == null ? 1 : pb == null ? -1 : pb - pa; }
+      return d || a.i - b.i;   /* stable: ties keep the default order */
+    });
+    return I.map(function (y) { return y.x; });
+  }
+  function hsortMenu() {
+    var cur = hsortMode();
+    sheet('<h3>Sort</h3><div class="lst">' + HSORT.map(function (o) { return '<button class="ar sm tap" data-hs="' + o[0] + '"><span class="am"><span class="an">' + esc(o[1]) + '</span><span class="ap">' + esc(o[2]) + '</span></span>' + (o[0] === cur ? sv('check') : '') + '</button>'; }).join('') + '</div>', function (ov, close) {
+      ov.querySelectorAll('[data-hs]').forEach(function (b) { b.onclick = function () { var m = hsortMap(); m[wk()] = b.getAttribute('data-hs'); jset('hw-sort-w', m); close(); buzz(6); if (V.v === 'home') { var l = $('alist'); if (l) l.innerHTML = listInner(); update(); } }; });
+    });
+  }
+  function hsortBtn() { return '<button type="button" class="ib chh-dots tap" data-act="hsort" aria-label="Sort"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/></svg></button>'; }
   var HOMEHID = [];
   function rowPins() { var a = jget('hw-pins', []); return Array.isArray(a) ? a : []; }
   function rowHidden() { var a = jget('hw-hidrows', []); return Array.isArray(a) ? a : []; }
@@ -9884,7 +9923,7 @@ var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
       '<button class="ib" data-act="search" aria-label="Search">' + sv('gsearch') + '</button></header>' +
       '<section class="hero"><button class="tot" data-act="hide" data-money data-v="total" aria-label="Total balance. Tap to hide"></button><div class="chg" data-v="chg"></div></section>' + actions() +
       /* v1.8.14: Chains lives here now (Trust Wallet style header over the coin list), not in Settings */
-      '<div class="chh-row">' + '<button type="button" class="chh tap" data-act="chains" aria-label="Chains"><svg class="chh-i" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg><span>Chains</span><svg class="chh-c" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/></svg></button>' + tcDots() + '</div>' +
+      '<div class="chh-row">' + '<button type="button" class="chh tap" data-act="chains" aria-label="Chains"><svg class="chh-i" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg><span>Chains</span><svg class="chh-c" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/></svg></button>' + hsortBtn() + tcDots() + '</div>' +
       '<div class="lst" id="alist">' + listInner() + '</div>' +
       (A.paired && Object.keys(A.paired).length ? '' : '<p class="hint">Watch only. Pair with Kwallet to send: Settings &gt; Pair with Kwallet.</p>');
   }
@@ -10091,6 +10130,7 @@ var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
     if (a === 'wsheet') { walletSheet(); return; }
     if (a === 'chains') { try { window.hwChainsOpen(); } catch (e) {} return; }
     if (a === 'tokclean') { tcMenu(); return; }   /* pd38tok */
+    if (a === 'hsort') { hsortMenu(); return; }   /* v1.9.60 */
     if (a === 'send') {
       if (V.v === 'home') { go({ v: 'pick', mode: 'send' }); return; }
       if (V.v === 'nets') { pickNet(function (net) { go({ v: 'send', ch: 'eth', net: net, tk: 'native' }); }, 'Send ETH on'); return; }
@@ -10356,7 +10396,7 @@ var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
       var rm = ov.querySelector('[data-rm]');
       rm.onclick = function () {
         if (rm.getAttribute('data-arm') !== '1') { rm.setAttribute('data-arm', '1'); rm.lastChild.textContent = ' Tap again to remove'; buzz([20, 30, 20]); return; }
-        W = W.filter(function (x) { return x.id !== id; }); saveWallets(); try { var cm = chOffMap(); delete cm[id]; jset('hw-chains-off-w', cm); var co = coinOffMap(); delete co[id]; jset('hw-coinoff-w', co); } catch (e) {} ['hw-bal:', 'hw-acts:', 'hw-hist:', 'hw-swaps:'].forEach(function (k) { try { localStorage.removeItem(k + id); accts(w).forEach(function (n) { localStorage.removeItem(k + id + '~' + n); }); } catch (e) {} });
+        W = W.filter(function (x) { return x.id !== id; }); saveWallets(); try { var cm = chOffMap(); chOffDrop(cm, id); jset('hw-chains-off-w', cm); var co = coinOffMap(); delete co[id]; jset('hw-coinoff-w', co); } catch (e) {} ['hw-bal:', 'hw-acts:', 'hw-hist:', 'hw-swaps:'].forEach(function (k) { try { localStorage.removeItem(k + id); accts(w).forEach(function (n) { localStorage.removeItem(k + id + '~' + n); }); } catch (e) {} });
         close(); toast('Wallet removed'); buzz([10, 40, 10]);
         if (id === WID) { if (W.length) useWallet(W[0].id); else { useWallet(''); A = {}; } stack = []; V = W.length ? { v: 'wallets' } : { v: 'setup', first: 1 }; render('in'); refreshAll(); liveConfig(); }
         else render();
@@ -13516,7 +13556,7 @@ var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
   function chainsToggle(id) {
     var k = chnId(id), off = !CHOFF[k];
     if (off) CHOFF[k] = true; else delete CHOFF[k];
-    chOffSave();   /* v1.8.29: this seed only */
+    chOffSave();   /* v1.8.29: this seed only; v1.9.60: this address only */
     chainsApply(k);
     toast((k === 'eth' ? 'Ethereum & EVM networks' : /^evm:/.test(k) ? (EVMBY[k.slice(4)] || {}).name : (CHBY[k] || {}).name) + (off ? ' off' : ' on'));
   }

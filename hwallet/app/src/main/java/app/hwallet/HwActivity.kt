@@ -751,6 +751,10 @@ class HwActivity : FragmentActivity() {
         @android.webkit.JavascriptInterface
         fun clearCrashLog() { HwApp.clear(this@HwActivity) }
 
+        /** v1.9.60: a script error in the page, kept as a note in the crash log (the page sends at most 5 per launch) */
+        @android.webkit.JavascriptInterface
+        fun jsError(msg: String?) { val m = (msg ?: "").take(4000); if (m.isNotBlank()) HwApp.write(this@HwActivity, "note: script error", m) }
+
         @android.webkit.JavascriptInterface
         fun batteryExempt(): String = if (batteryOk()) "1" else "0"
 

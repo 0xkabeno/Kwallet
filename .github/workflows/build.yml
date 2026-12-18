@@ -61,6 +61,8 @@ jobs:
         run: node ci/audit55_check.js
       - name: Isolation + no provider check (node, 3.99.59 / 1.9.59)
         run: node ci/iso59_check.js
+      - name: Hwallet 1.9.60 checks (chains per address, sort, script errors)
+        run: node ci/h60_check.js
 
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
