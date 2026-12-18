@@ -8421,7 +8421,7 @@ var APP_VERSION = '1.9.59';   /* v1.9.21: version bump */
   function accts(w) { return w && w.X ? Object.keys(w.X).sort(function (a, b) { return a - b; }) : [String((w && w.A && w.A.index) | 0)]; }
   function saveActs() { jset('hw-acts:' + wk(), ACT); try { actNative(); } catch (e) {} }
   var saveT = 0, HIST = {};
-  function saveCache() { clearTimeout(saveT); var k0 = wk(), w0 = WID, b0 = C.b; saveT = setTimeout(function () { var o = { px: C.px, ch: C.ch, pt: C.pt }; jset('hw-cache', o); if (WID === w0 && wk() === k0 && C.b === b0) jset('hw-bal:' + k0, b0); jset('hw-fast', FAST); }, 400); }   /* v1.9.59 (F5): the balances go to the key they were read for, or nowhere
+  function saveCache() { clearTimeout(saveT); var k0 = wk(), w0 = WID, b0 = C.b; saveT = setTimeout(function () { var o = { px: C.px, ch: C.ch, pt: C.pt }; jset('hw-cache', o); if (WID === w0 && wk() === k0 && C.b === b0) jset('hw-bal:' + k0, b0); jset('hw-fast', FAST); }, 400); }   /* v1.9.59 (F5): the balances go to the key they were read for, or nowhere */
   function hasAny() { return CH.some(function (c) { return !!A[c.id]; }); }
 
   /* ---------- network: native (no CORS limits) or browser fetch ---------- */
