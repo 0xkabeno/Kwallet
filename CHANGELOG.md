@@ -1,5 +1,10 @@
 # Changelog
 
+## Kwallet 3.99.61 / Hwallet 1.9.61
+
+- **Hwallet: the screen block is gone.** Hwallet shows in recents again and can be screenshotted or recorded. Seed and key screens are not hidden any more either.
+- Kwallet 3.99.61: version bump only. K keeps its own screen block.
+
 ## Kwallet 3.99.60 / Hwallet 1.9.60
 
 - **Hwallet: chains are switched per seed and per address.** Turning a chain off on one address no longer touches the seed's other addresses or any other seed. A new seed or address starts with every chain on; an address keeps the switches its seed had before, once.

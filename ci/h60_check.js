@@ -41,7 +41,7 @@ ok(H.includes("var m = hsortMap(); m[wk()] = b.getAttribute('data-hs')"), 'sort 
 /* script errors */
 ok(H.includes("window.addEventListener('unhandledrejection'") && H.includes('HwNative.jsError(String(t).slice(0, 4000))'), 'script errors sent to the crash log');
 ok(A.includes('fun jsError(msg: String?)') && A.includes('HwApp.write(this@HwActivity, "note: script error", m)'), 'native keeps them as notes');
-ok(/var APP_VERSION = '1\.9\.60';/.test(H), 'Hwallet 1.9.60');
+ok(/var APP_VERSION = '1\.9\.6\d';/.test(H), 'Hwallet 1.9.60+');
 bad.forEach((b) => console.log('FAIL ' + b));
 console.log((bad.length ? 'FAIL ' : 'ok   ') + 'h60: ' + (n - bad.length) + '/' + n);
 process.exit(bad.length ? 1 : 0);
