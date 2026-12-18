@@ -1,5 +1,10 @@
 # Changelog
 
+## Kwallet 3.99.62 / Hwallet 1.9.62
+
+- **Hwallet: the sort button sits right beside ⋮** on the Chains header instead of floating in the middle of the row.
+- Kwallet 3.99.62: version bump only.
+
 ## Kwallet 3.99.61 / Hwallet 1.9.61
 
 - **Hwallet: the screen block is gone.** Hwallet shows in recents again and can be screenshotted or recorded. Hwallet holds no seed or key (K signs), so nothing secret is shown.
