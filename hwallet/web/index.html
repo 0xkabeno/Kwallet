@@ -20448,10 +20448,8 @@ window.hwCrashPrompt = crashPrompt;
     if (document.getElementById('pd38tok-css')) return;
     var st = document.createElement('style'); st.id = 'pd38tok-css';
     st.textContent = '.chh-row{display:flex;align-items:flex-start}.chh-row .chh{flex:0 1 auto;min-width:0}' +
-      '.chh-row .chh-dots{flex:0 0 auto;margin:12px 0 0 auto;color:var(--text);opacity:.72;background:none;border:0}
-/* v1.9.62: the sort button sits right beside the dots (it used to float mid-row: both buttons had an auto margin) */
-.chh-row .chh-dots+.chh-dots{margin-left:0}.chh-row .chh-dots svg{width:22px;height:22px}' +
-      '.sheet .ar.tc-ar[disabled]{opacity:.45}';   /* ph39clean B32 */
+      '.chh-row .chh-dots{flex:0 0 auto;margin:12px 0 0 auto;color:var(--text);opacity:.72;background:none;border:0}.chh-row .chh-dots+.chh-dots{margin-left:0}.chh-row .chh-dots svg{width:22px;height:22px}' +
+      '.sheet .ar.tc-ar[disabled]{opacity:.45}';   /* ph39clean B32; v1.9.62: .chh-dots+.chh-dots puts the sort button right beside the dots */
     (document.head || document.documentElement).appendChild(st);
   }
   function tcDots() { tcCss(); return '<button type="button" class="ib chh-dots tap" data-act="tokclean" aria-label="Token cleanup">' + '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="' + TC_DOTS + '"/></svg></button>'; }
